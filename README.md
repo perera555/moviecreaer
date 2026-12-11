@@ -1,36 +1,69 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CINEFORGE AI
 
-## Getting Started
+Commercial AI production platform for **live-action movies**, **cartoons & animation** and
+**business advertisements**, with a professional multitrack editor.
 
-First, run the development server:
+> **Status:** Phase 1 (foundation) is complete and tested. The production studios, AI generation,
+> editor, billing and other modules are **not built yet**. See [DEVELOPMENT-REPORT.md](DEVELOPMENT-REPORT.md)
+> for exact status and [ARCHITECTURE.md](ARCHITECTURE.md) for the plan.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Stack
+
+Next.js 16 (App Router, Turbopack, Cache Components) · React 19 · TypeScript (strict) · Tailwind CSS 4 ·
+PostgreSQL + Prisma 7 · zod · argon2id · TOTP 2FA · Vitest
+
+## Setup on Windows (VS Code)
+
+**Requirements:** Node.js 22+ (tested with 24.18), npm 11, Git, VS Code. Recommended VS Code extensions:
+ESLint, Prisma, Tailwind CSS IntelliSense.
+
+```powershell
+git clone https://github.com/perera555/moviecreaer.git
+cd moviecreaer
+npm install                      # also runs `prisma generate`
+copy .env.example .env           # then fill in values (see ENVIRONMENT-VARIABLES.md)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Database
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The quickest option needs no PostgreSQL install and no password. It uses Prisma's local Postgres:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```powershell
+npm run db:dev                   # starts a local Postgres in the background and prints DATABASE_URL
+# paste that URL into .env as DATABASE_URL
+npm run db:migrate               # applies migrations
+npm run db:seed                  # roles, permissions and the first Super Admin (from SEED_* vars)
+```
 
-## Learn More
+You can also use your own PostgreSQL (for example a local PostgreSQL 18 service, Neon or Supabase). Put its
+connection string in `DATABASE_URL` and run the same migrate and seed commands.
 
-To learn more about Next.js, take a look at the following resources:
+### Run
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```powershell
+npm run dev                      # http://localhost:3000
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Customer sign-up: `/register`. In development, verification and reset emails are printed in the terminal
+  running `npm run dev` and stored in the `EmailOutbox` table.
+- Super Admin panel: `/admin`. Tab 1: sign in with the seeded Super Admin email and password. Tab 2: enter
+  `ADMIN_PIN`. The unlock lasts 12 hours per session. Turn on 2FA under Dashboard → Security.
 
-## Deploy on Vercel
+## Scripts
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Command | What it does |
+|---|---|
+| `npm run dev` / `build` / `start` | Next.js dev server, production build, production server |
+| `npm run lint` | ESLint (flat config) |
+| `npm run typecheck` | TypeScript, no emit |
+| `npm test` | Vitest unit and integration tests (needs the database running and seeded) |
+| `npm run db:dev` | Start the local Prisma Postgres server |
+| `npm run db:migrate` | Create/apply migrations in development |
+| `npm run db:deploy` | Apply migrations in production |
+| `npm run db:seed` | Sync roles/permissions and create the first Super Admin |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Documentation
+
+[ARCHITECTURE.md](ARCHITECTURE.md) · [DEVELOPMENT-REPORT.md](DEVELOPMENT-REPORT.md) ·
+[DATABASE-DESIGN.md](DATABASE-DESIGN.md) · [SECURITY.md](SECURITY.md) ·
+[ENVIRONMENT-VARIABLES.md](ENVIRONMENT-VARIABLES.md) · [TESTING-REPORT.md](TESTING-REPORT.md)

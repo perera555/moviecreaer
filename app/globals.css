@@ -1,26 +1,115 @@
 @import "tailwindcss";
 
+/* ───────────── CINEFORGE AI design tokens ─────────────
+   Dark is the default (a production tool), light is fully supported.
+   Theme resolves from: [data-theme] on <html> (user choice) → OS preference.
+   Each studio has its own accent so customers always know where they are:
+     Live-Action = amber · Animation = violet · Advertising = teal            */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #f0f0f3;
+  --border: #e3e3e8;
+  --text: #16161a;
+  --text-muted: #5d5d6b;
+  --brand: #e5484d;
+  --brand-fg: #ffffff;
+  --live: #c27c0e;
+  --anim: #7c4dde;
+  --ads: #0d9488;
+  --danger: #d42c2c;
+  --danger-bg: #fdecec;
+  --success: #18794e;
+  --success-bg: #e6f6ee;
+  --warning-bg: #fff6e0;
+  --warning: #8a5a00;
+  --ring: #e5484d66;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0b0f;
+    --surface: #131318;
+    --surface-2: #1b1b22;
+    --border: #2a2a33;
+    --text: #ececf1;
+    --text-muted: #9a9aab;
+    --brand: #ff5a5f;
+    --brand-fg: #0b0b0f;
+    --live: #f5a524;
+    --anim: #a78bfa;
+    --ads: #2dd4bf;
+    --danger: #ff6b6b;
+    --danger-bg: #3a1416;
+    --success: #4ade80;
+    --success-bg: #0f2a1b;
+    --warning-bg: #2e2410;
+    --warning: #f5c451;
+    --ring: #ff5a5f66;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b0b0f;
+  --surface: #131318;
+  --surface-2: #1b1b22;
+  --border: #2a2a33;
+  --text: #ececf1;
+  --text-muted: #9a9aab;
+  --brand: #ff5a5f;
+  --brand-fg: #0b0b0f;
+  --live: #f5a524;
+  --anim: #a78bfa;
+  --ads: #2dd4bf;
+  --danger: #ff6b6b;
+  --danger-bg: #3a1416;
+  --success: #4ade80;
+  --success-bg: #0f2a1b;
+  --warning-bg: #2e2410;
+  --warning: #f5c451;
+  --ring: #ff5a5f66;
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-brand: var(--brand);
+  --color-brand-fg: var(--brand-fg);
+  --color-live: var(--live);
+  --color-anim: var(--anim);
+  --color-ads: var(--ads);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }

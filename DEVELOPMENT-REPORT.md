@@ -8,8 +8,26 @@ as complete until it has been implemented **and** tested.
 | Phase | Name | Status |
 |---|---|---|
 | 0 | Project inspection and planning | ✅ Done (this document + `ARCHITECTURE.md`) |
-| 1 | Architecture and foundation | ⏳ Next |
-| 2–14 | See `ARCHITECTURE.md` §8 | ⬜ Not started |
+| 1 | Architecture and foundation | ✅ Done and tested (see below and `TESTING-REPORT.md`) |
+| 2 | Customer dashboard (projects, media library, settings) | ⏳ Next |
+| 3–14 | See `ARCHITECTURE.md` §8 | ⬜ Not started |
+
+## Phase 1 deliverables (2026-12-11)
+
+- **Tooling:** strict TypeScript, ESLint flat config, Vitest, npm scripts. Prisma pinned to 7.10.1 (CLI, client and adapter).
+- **Database:** Prisma schema + first migration (`phase1_foundation`), idempotent seed (22 permissions, 6 roles, first Super Admin from env).
+- **Auth:** registration with consent records, email verification, login with lockout, TOTP 2FA with recovery codes, password reset and change, session revocation. Rate-limited and audited.
+- **RBAC:** Super Admin, Admin, Finance Manager, Support Manager, Moderator, Customer. Permissions checked on the server.
+- **Admin entry:** `/admin` with two tabs, "Username & password" then "PIN" (`ADMIN_PIN`, requested by the owner), plus live account metrics and the audit log. The full admin modules come in Phase 3.
+- **Security baseline:** `proxy.ts` (headers, optional admin host routing, auth redirect). See `SECURITY.md`.
+- **UI:** design tokens for light and dark, studio accents (Live-Action amber, Animation violet, Advertising teal), marketing landing page, auth pages, dashboard shell, security settings.
+- **Docs:** README, ENVIRONMENT-VARIABLES, SECURITY, DATABASE-DESIGN, TESTING-REPORT, `.env.example`.
+
+**Local development DB:** the machine's PostgreSQL 18 service needs a password that wasn't available, so
+development uses Prisma's local Postgres (`npm run db:dev`). Switching to any PostgreSQL only means changing `DATABASE_URL`.
+
+**Not integrated (clearly marked):** email delivery via Resend is coded but untested. Development uses the
+DB outbox. Dashboard items for later phases are shown disabled with their phase number.
 
 ## 1. Inspection of the existing project (2026-12-11)
 

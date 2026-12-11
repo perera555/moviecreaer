@@ -1,0 +1,282 @@
+// CINEFORGE AI — Prisma schema
+// Phase 1: identity, sessions, RBAC, audit, settings, consent and legal acceptance.
+// Later phases add projects, studios, generation, timeline, billing and licensing models.
+// See DATABASE-DESIGN.md.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Identity ─────────────────────────────
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+model User {
+  id              String     @id @default(cuid())
+  email           String     @unique // stored lower-cased
+  name            String
+  passwordHash    String
+  emailVerifiedAt DateTime?
+  status          UserStatus @default(ACTIVE)
+
+  // TOTP two-factor authentication. Secret is AES-256-GCM encrypted at rest.
+  totpSecretEnc    String?
+  totpEnabledAt    DateTime?
+  totpLastTimeStep Int?
+
+  failedLoginCount Int       @default(0)
+  lockedUntil      DateTime?
+  lastLoginAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile          CustomerProfile?
+  sessions         Session[]
+  roles            UserRole[]
+  tokens           AuthToken[]
+  recoveryCodes    RecoveryCode[]
+  auditLogs        AuditLog[]        @relation("AuditActor")
+  consents         ConsentRecord[]
+  legalAcceptances LegalAcceptance[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model CustomerProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyName String?
+  country     String?  @db.VarChar(2) // ISO 3166-1 alpha-2
+  timezone    String?
+  locale      String?  @default("en")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique // SHA-256 of the cookie token; raw token is never stored
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // A session created after the password step but before the TOTP step.
+  pending2fa Boolean  @default(false)
+  // Set when a staff user enters the admin PIN for this session (step-up unlock, time-limited).
+  adminUnlockedAt DateTime?
+  ipAddress  String?
+  userAgent  String?
+  expiresAt  DateTime
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+model AuthToken {
+  id        String        @id @default(cuid())
+  tokenHash String        @unique
+  type      AuthTokenType
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  @@index([userId, type])
+}
+
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// ───────────────────────────── RBAC ─────────────────────────────
+
+model Role {
+  id          String           @id @default(cuid())
+  key         String           @unique // e.g. SUPER_ADMIN, CUSTOMER
+  name        String
+  description String?
+  isStaff     Boolean          @default(false)
+  isSystem    Boolean          @default(true) // system roles cannot be deleted
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  users       UserRole[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique // e.g. "customers.suspend"
+  description String
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model UserRole {
+  userId    String
+  roleId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  grantedBy String?
+  createdAt DateTime @default(now())
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+// ───────────────────────────── Audit & platform ─────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action     String // e.g. "auth.login.success"
+  targetType String?
+  targetId   String?
+  ipAddress  String?
+  userAgent  String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
+// Fixed-window rate limiting. Moves to Redis when the queue infrastructure lands (Phase 6).
+model RateLimitBucket {
+  key         String   @id
+  count       Int
+  windowStart DateTime
+
+  @@index([windowStart])
+}
+
+// Development mail outbox. Used when no email provider is configured, so verification and
+// reset links are inspectable locally. Production must configure a real provider.
+model EmailOutbox {
+  id        String    @id @default(cuid())
+  to        String
+  subject   String
+  text      String
+  sentAt    DateTime?
+  provider  String // "dev-outbox" or the provider name
+  error     String?
+  createdAt DateTime  @default(now())
+
+  @@index([to, createdAt])
+}
+
+// ───────────────────────────── Consent & legal ─────────────────────────────
+
+enum ConsentType {
+  TERMS_OF_SERVICE
+  PRIVACY_POLICY
+  MARKETING_EMAIL
+  UPLOAD_RIGHTS
+  LIKENESS
+  VOICE_CLONING
+}
+
+model ConsentRecord {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      ConsentType
+  granted   Boolean
+  // Subject details for likeness/voice consent (who the consent is about), filled in later phases.
+  subject   Json?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime    @default(now())
+
+  @@index([userId, type])
+}
+
+enum LegalDocumentStatus {
+  DRAFT // lawyer-review draft; never shown to customers as a binding agreement
+  IN_REVIEW
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+model LegalDocument {
+  id        String                 @id @default(cuid())
+  slug      String                 @unique // e.g. "terms-of-service"
+  title     String
+  category  String
+  createdAt DateTime               @default(now())
+  updatedAt DateTime               @updatedAt
+  versions  LegalDocumentVersion[]
+}
+
+model LegalDocumentVersion {
+  id            String              @id @default(cuid())
+  documentId    String
+  document      LegalDocument       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version       String // semver-style, e.g. "0.1.0"
+  status        LegalDocumentStatus @default(DRAFT)
+  body          String // Markdown
+  effectiveDate DateTime?
+  changeSummary String?
+  createdBy     String?
+  approvedBy    String?
+  createdAt     DateTime            @default(now())
+  acceptances   LegalAcceptance[]
+
+  @@unique([documentId, version])
+  @@index([documentId, status])
+}
+
+model LegalAcceptance {
+  id        String               @id @default(cuid())
+  userId    String
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versionId String
+  version   LegalDocumentVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime             @default(now())
+
+  @@unique([userId, versionId])
+}
