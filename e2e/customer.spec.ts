@@ -22,7 +22,7 @@ test("customer journey: register → verify → sign in → project → upload �
   await page.goto("/register");
   await page.getByLabel("Full name").fill("E2E Customer");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText(/Check your inbox/)).toBeVisible();
@@ -30,7 +30,7 @@ test("customer journey: register → verify → sign in → project → upload �
   // Unverified sign-in is refused
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText(/verify your email address first/)).toBeVisible();
 
@@ -41,7 +41,7 @@ test("customer journey: register → verify → sign in → project → upload �
   // Sign in
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { name: "Welcome, E2E Customer" })).toBeVisible();
@@ -50,25 +50,39 @@ test("customer journey: register → verify → sign in → project → upload �
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 
-  // Create an animation project
-  await page.goto("/dashboard/projects/new?studio=ANIMATION");
-  await page.getByLabel("Title").fill("Space Cat Adventures");
+  // One-screen create: what + idea + picture
+  await page.goto("/dashboard/projects/new");
+  await page.getByText("Cartoon / Animation").click();
+  await page.getByLabel("What do you want to create?").fill("A 3D cartoon about a space cat who visits the moon and makes friends.");
+  await page.locator("#f-files").setInputFiles({ name: "space-cat.png", mimeType: "image/png", buffer: TINY_PNG });
+  await expect(page.getByText("space-cat.png")).toBeVisible();
+  await page.getByText(/I own these files/).click();
+  await page.getByText("More options").click();
+  await page.getByLabel(/^Title/).fill("Space Cat Adventures");
   await page.getByLabel("Visual style").selectOption("CARTOON_3D");
-  await page.getByLabel("Genre / type").selectOption("Children's");
-  await page.getByLabel("Aspect ratio").selectOption("9:16");
-  await page.getByLabel("Target length (seconds)").fill("90");
-  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByLabel("Screen shape").selectOption("9:16");
+  await page.getByRole("button", { name: "Create my cartoon / animation" }).click();
   await expect(page.getByRole("heading", { name: "Space Cat Adventures" })).toBeVisible();
-  await expect(page.getByText("Cartoon & Animation Studio").first()).toBeVisible();
+  await expect(page.getByText("Your project is saved with 1 file.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "space-cat.png" })).toBeVisible();
+  await expect(page.getByText(/space cat who visits the moon/).filter({ visible: true }).first()).toBeVisible();
+
+  // Title is optional: it is taken from the idea
+  await page.goto("/dashboard/projects/new?studio=ADVERTISING");
+  await page.getByLabel("What do you want to create?").fill("Instagram ad for my bakery with fresh bread and our logo at the end");
+  await page.getByRole("button", { name: "Create my advertisement" }).click();
+  await expect(page.getByRole("heading", { name: "Instagram ad for my bakery with fresh bread" })).toBeVisible();
 
   // Live-action studio does not offer cartoon styles
   await page.goto("/dashboard/projects/new?studio=LIVE_ACTION");
+  await page.getByText("More options").click();
   const styles = await page.getByLabel("Visual style").locator("option").allTextContents();
   expect(styles).toEqual(["Photorealistic live-action", "Mixed live-action + animation"]);
 
   // Edit + duplicate
   await page.goto("/dashboard/projects?studio=ANIMATION");
   await page.getByRole("link", { name: /Space Cat Adventures/ }).click();
+  await page.getByText("Edit project details").click();
   await page.getByLabel("Title").fill("Space Cat Adventures II");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
@@ -111,7 +125,7 @@ test("customer journey: register → verify → sign in → project → upload �
   expect(res.status()).toBe(200);
   const data = (await res.json()) as { account: { email: string }; assets: unknown[] };
   expect(data.account.email).toBe(email);
-  expect(data.assets.length).toBe(1);
+  expect(data.assets.length).toBe(2); // the project picture + the library logo
 
   // Sign out
   await page.getByRole("button", { name: "Sign out" }).click();

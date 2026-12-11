@@ -25,6 +25,7 @@ export async function POST(request: Request) {
     rightsConfirmed: q.get("rightsConfirmed") === "1",
     subjectName: q.get("subjectName") ?? undefined,
     likenessConsent: q.get("likenessConsent") === "1",
+    projectId: q.get("projectId") || undefined,
   });
   if (!parsed.success) {
     const fields: Record<string, string> = {};
@@ -50,10 +51,12 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   const session = await getSession();
   if (!session) return jsonError(401, "Not signed in");
-  const kind = new URL(request.url).searchParams.get("kind");
+  const q = new URL(request.url).searchParams;
+  const kind = q.get("kind");
   const assets = await listAssets(
     session.user.id,
     kind && (ASSET_KINDS as readonly string[]).includes(kind) ? (kind as AssetKindKey) : undefined,
+    q.get("projectId") || undefined,
   );
   return Response.json(
     assets.map((a) => ({ id: a.id, kind: a.kind, originalName: a.originalName, mimeType: a.mimeType, sizeBytes: a.sizeBytes, createdAt: a.createdAt })),

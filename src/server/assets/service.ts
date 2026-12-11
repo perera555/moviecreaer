@@ -19,6 +19,8 @@ export const uploadMetaSchema = z
     // PERSON uploads: the customer must name the person and confirm consent to use their likeness.
     subjectName: z.string().trim().max(120).optional(),
     likenessConsent: z.boolean().optional(),
+    // Optional: attach the file to one of the uploader's own projects.
+    projectId: z.string().trim().min(1).max(40).optional(),
   })
   .superRefine((v, ctx) => {
     if (v.kind === "PERSON") {
@@ -59,6 +61,10 @@ export async function storeUpload(
 ) {
   const category = KIND_CATEGORY[meta.kind];
   const limit = MAX_BYTES[category];
+  if (meta.projectId) {
+    const project = await db.project.findFirst({ where: { id: meta.projectId, ownerId, deletedAt: null }, select: { id: true } });
+    if (!project) throw new UploadError("Project not found.", 404);
+  }
   if (declaredLength !== null && declaredLength > limit) {
     throw new UploadError(`File too large. The limit for ${category} files is ${limit / 1024 / 1024} MB.`, 413);
   }
@@ -102,6 +108,7 @@ export async function storeUpload(
     const asset = await db.uploadedAsset.create({
       data: {
         ownerId,
+        projectId: meta.projectId ?? null,
         kind: meta.kind,
         originalName: cleanName(meta.filename),
         mimeType: detected.mime,
@@ -129,9 +136,9 @@ export async function storeUpload(
   }
 }
 
-export function listAssets(ownerId: string, kind?: AssetKindKey) {
+export function listAssets(ownerId: string, kind?: AssetKindKey, projectId?: string) {
   return db.uploadedAsset.findMany({
-    where: { ownerId, deletedAt: null, ...(kind ? { kind } : {}) },
+    where: { ownerId, deletedAt: null, ...(kind ? { kind } : {}), ...(projectId ? { projectId } : {}) },
     orderBy: { createdAt: "desc" },
     take: 500,
   });

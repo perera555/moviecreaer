@@ -26,7 +26,9 @@ function getClient(): PrismaClient {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set. See ENVIRONMENT-VARIABLES.md.");
   const cached = globalForDb.__cineforgeDbByUrl;
-  if (cached?.client && cached.url === url) return cached.client;
+  // After `prisma generate`, dev hot reload loads a new PrismaClient class: an instance of the
+  // old class doesn't know the new schema, so it is replaced too.
+  if (cached?.client && cached.url === url && cached.client instanceof PrismaClient) return cached.client;
   if (cached?.client) void cached.client.$disconnect().catch(() => {});
   const client = createClient(url);
   if (process.env.NODE_ENV !== "production") globalForDb.__cineforgeDbByUrl = { url, client };

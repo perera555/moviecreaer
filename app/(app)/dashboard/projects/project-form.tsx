@@ -98,16 +98,16 @@ export function ProjectForm({ mode, initial }: { mode: "create" | "edit"; initia
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="f-description" className="text-sm font-medium">
-          Description <span className="font-normal text-muted">(optional)</span>
+          Your idea <span className="font-normal text-muted">(what do you want to create?)</span>
         </label>
         <textarea
           id="f-description"
           name="description"
-          rows={3}
+          rows={5}
           maxLength={2000}
           defaultValue={initial.description}
           className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-          placeholder="What is it about? Who is it for?"
+          placeholder="The story or message, who it is for, the mood, and anything that must appear."
         />
       </div>
 

@@ -11,7 +11,13 @@ as complete until it has been implemented **and** tested.
 | 1 | Architecture and foundation | ✅ Done and tested (see below and `TESTING-REPORT.md`) |
 | 2 | Customer dashboard (projects, media library, settings) | ✅ Done and tested |
 | 3 | Backend APIs & full Super Admin Panel | 🚧 In progress: schema + migration (AI providers/models, account suspension) and server services (customers, providers, settings, metrics, admin guard) written; **admin UI pages, REST endpoints and tests not done yet** |
-| 4–14 | See `ARCHITECTURE.md` §8 | ⬜ Not started |
+| 4–14 | Re-ordered so AI video generation comes next (Phase 4). See `ARCHITECTURE.md` §8 | ⬜ Not started |
+
+**Owner-requested UX update (2026-12-11):** one-screen Create (what you're making → your idea → your photos/logo,
+other settings pre-filled under "More options"), files linked to projects, project page with "Your idea", your files
+and a "Generate my video" button (disabled until a real AI video provider is connected), show/hide password,
+"Remember me" (30-day sign-in; only the email is remembered on the device), and a repeat sign-up of an unverified
+email now re-sends a working verification link.
 
 ## Phase 2 deliverables (2026-12-11)
 

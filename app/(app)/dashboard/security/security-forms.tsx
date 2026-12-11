@@ -2,6 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { Alert, Button, Card, Field } from "@/src/components/ui";
+import { PasswordField } from "@/src/components/password-field";
 import {
   changePasswordAction,
   confirmTotpAction,
@@ -45,7 +46,7 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
         <p className="mt-1 text-sm text-success">On. Sign-in requires a code from your authenticator app.</p>
         <form action={disable} className="mt-4 flex flex-col gap-3">
           {disableState.message && <Alert tone="error">{disableState.message}</Alert>}
-          <Field label="Confirm your password to turn it off" name="password" type="password" autoComplete="current-password" required />
+          <PasswordField label="Confirm your password to turn it off" name="password" autoComplete="current-password" required />
           <Button type="submit" variant="danger" disabled={disabling}>
             Turn off two-factor authentication
           </Button>
@@ -95,9 +96,9 @@ export function ChangePasswordCard() {
       <h2 className="font-semibold">Change password</h2>
       <form action={action} className="mt-4 flex flex-col gap-3">
         {state.message && <Alert tone={state.ok ? "success" : "error"}>{state.message}</Alert>}
-        <Field label="Current password" name="current" type="password" autoComplete="current-password" required />
-        <Field label="New password" name="password" type="password" autoComplete="new-password" required minLength={12} hint="At least 12 characters, with upper-case, lower-case and a number." />
-        <Field label="Confirm new password" name="confirm" type="password" autoComplete="new-password" required />
+        <PasswordField label="Current password" name="current" autoComplete="current-password" required />
+        <PasswordField label="New password" name="password" autoComplete="new-password" required minLength={12} hint="At least 12 characters, with upper-case, lower-case and a number." />
+        <PasswordField label="Confirm new password" name="confirm" autoComplete="new-password" required />
         <Button type="submit" disabled={pending}>
           Change password
         </Button>

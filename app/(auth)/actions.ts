@@ -18,6 +18,7 @@ import {
   SESSION_COOKIE,
   setPending2faCookie,
   setSessionCookie,
+  takeRememberChoice,
 } from "@/src/server/auth/current";
 import { rateLimit } from "@/src/server/rate-limit";
 import { sha256 } from "@/src/server/crypto";
@@ -66,6 +67,7 @@ export async function loginAction(_prev: FormState, fd: FormData): Promise<FormS
   }
 
   const res = await login(email, str(fd, "password"), meta);
+  const remember = fd.get("remember") === "on";
   switch (res.status) {
     case "invalid":
       return { message: "Incorrect email or password.", values };
@@ -76,10 +78,10 @@ export async function loginAction(_prev: FormState, fd: FormData): Promise<FormS
     case "unverified":
       return { message: "Please verify your email address first. We can send a new link below.", values, errors: { unverified: "1" } };
     case "2fa_required":
-      await setPending2faCookie(res.pendingToken);
+      await setPending2faCookie(res.pendingToken, remember);
       redirect(`/two-factor?next=${encodeURIComponent(safeNext(str(fd, "next")))}`);
     case "ok":
-      await setSessionCookie(res.token);
+      await setSessionCookie(res.token, remember);
       redirect(safeNext(str(fd, "next")));
   }
 }
@@ -97,7 +99,7 @@ export async function twoFactorAction(_prev: FormState, fd: FormData): Promise<F
     return { message: "Your sign-in expired. Please sign in again." };
   }
   (await cookies()).delete(PENDING_2FA_COOKIE);
-  await setSessionCookie(res.token);
+  await setSessionCookie(res.token, await takeRememberChoice());
   redirect(safeNext(str(fd, "next")));
 }
 

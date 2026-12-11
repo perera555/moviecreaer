@@ -22,18 +22,36 @@ const cookieBase = {
   path: "/",
 };
 
-export async function setSessionCookie(token: string) {
-  (await cookies()).set(SESSION_COOKIE, token, { ...cookieBase, maxAge: SESSION_TTL_MS / 1000 });
+/** Carries the "Remember me" choice across the 2FA step. Holds only "1"/"0", never credentials. */
+export const REMEMBER_COOKIE = "cf_remember";
+
+/**
+ * `remember` = persistent cookie (survives browser restarts, up to the session TTL).
+ * Otherwise a browser-session cookie that is dropped when the browser closes.
+ */
+export async function setSessionCookie(token: string, remember = true) {
+  (await cookies()).set(SESSION_COOKIE, token, remember ? { ...cookieBase, maxAge: SESSION_TTL_MS / 1000 } : cookieBase);
 }
 
-export async function setPending2faCookie(token: string) {
-  (await cookies()).set(PENDING_2FA_COOKIE, token, { ...cookieBase, maxAge: PENDING_2FA_TTL_MS / 1000 });
+export async function setPending2faCookie(token: string, remember = true) {
+  const store = await cookies();
+  store.set(PENDING_2FA_COOKIE, token, { ...cookieBase, maxAge: PENDING_2FA_TTL_MS / 1000 });
+  store.set(REMEMBER_COOKIE, remember ? "1" : "0", { ...cookieBase, maxAge: PENDING_2FA_TTL_MS / 1000 });
+}
+
+/** Reads and clears the remember choice saved before the 2FA step (defaults to remembering). */
+export async function takeRememberChoice(): Promise<boolean> {
+  const store = await cookies();
+  const value = store.get(REMEMBER_COOKIE)?.value;
+  store.delete(REMEMBER_COOKIE);
+  return value !== "0";
 }
 
 export async function clearAuthCookies() {
   const store = await cookies();
   store.delete(SESSION_COOKIE);
   store.delete(PENDING_2FA_COOKIE);
+  store.delete(REMEMBER_COOKIE);
 }
 
 export async function requestMeta(): Promise<RequestMeta> {

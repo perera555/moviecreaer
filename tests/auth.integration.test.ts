@@ -85,9 +85,24 @@ describe("registration and email verification", () => {
     expect(Object.keys(res.errors).sort()).toEqual(["acceptTerms", "email", "name", "password"]);
   });
 
+  it("signing up again while unverified sends a fresh, working verification link (password unchanged)", async () => {
+    const email = mkEmail("again");
+    await registerCustomer({ name: "A", email, password: PASSWORD, acceptTerms: true }, meta);
+    const second = await registerCustomer({ name: "A", email, password: "Different-Passw0rd!", acceptTerms: true }, meta);
+    expect(second).toEqual({ ok: true });
+    expect(await db.user.count({ where: { email } })).toBe(1);
+    const latest = await db.emailOutbox.findFirstOrThrow({ where: { to: email }, orderBy: { createdAt: "desc" } });
+    expect(latest.subject).toMatch(/Verify your/);
+    expect(latest.text).toMatch(/forgot-password/);
+    expect(await verifyEmail(await tokenFromOutbox(email, "/verify-email"), meta)).toBe(true);
+    expect((await login(email, "Different-Passw0rd!", meta)).status).toBe("invalid");
+    expect((await login(email, PASSWORD, meta)).status).toBe("ok");
+  });
+
   it("does not reveal existing emails (same response, notice email sent)", async () => {
     const email = mkEmail("dup");
     await registerCustomer({ name: "A", email, password: PASSWORD, acceptTerms: true }, meta);
+    await verifyEmail(await tokenFromOutbox(email, "/verify-email"), meta);
     const second = await registerCustomer({ name: "B", email, password: PASSWORD, acceptTerms: true }, meta);
     expect(second).toEqual({ ok: true });
     expect(await db.user.count({ where: { email } })).toBe(1);

@@ -38,6 +38,32 @@ export async function createProjectAction(_prev: ProjectFormState, fd: FormData)
   redirect(`/dashboard/projects/${res.value.id}`);
 }
 
+/** A short title from the first words of the idea, used when the customer leaves the title empty. */
+function titleFromIdea(idea: string) {
+  const words = idea.replace(/\s+/g, " ").trim().split(" ").slice(0, 8).join(" ");
+  const t = words.length > 60 ? `${words.slice(0, 57).trimEnd()}…` : words;
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+export type CreateFromIdeaResult = { ok: true; id: string } | { ok: false; message: string; errors: FieldErrors };
+
+/**
+ * One-screen create: idea (prompt) + studio (+ optional settings). Returns the id instead of
+ * redirecting so the page can attach the customer's photos/logo to the new project before navigating.
+ */
+export async function createProjectFromIdeaAction(fd: FormData): Promise<CreateFromIdeaResult> {
+  const uid = await ownerId();
+  const idea = str(fd, "description").trim();
+  if (idea.length < 10) {
+    return { ok: false, message: "Tell us a bit more about what you want to create.", errors: { description: "Describe your idea in at least a few words (10+ characters)." } };
+  }
+  const title = str(fd, "title").trim() || titleFromIdea(idea);
+  const res = await createProject(uid, { ...fields(fd), title, description: idea, studio: str(fd, "studio") }, await requestMeta());
+  if (!res.ok) return { ok: false, message: "Please fix the highlighted fields.", errors: res.errors };
+  revalidatePath("/dashboard", "layout");
+  return { ok: true, id: res.value.id };
+}
+
 export async function updateProjectAction(_prev: ProjectFormState, fd: FormData): Promise<ProjectFormState> {
   const uid = await ownerId();
   const id = str(fd, "id");

@@ -114,6 +114,22 @@ export async function registerCustomer(input: unknown, meta: RequestMeta): Promi
 
   const existing = await db.user.findUnique({ where: { email } });
   if (existing) {
+    // An unverified owner who signs up again most likely lost the first email (or forgot the password
+    // they used): send a fresh verification link plus a reset link. The on-screen response stays identical.
+    if (!existing.emailVerifiedAt && existing.status === "ACTIVE") {
+      const token = await issueToken(existing.id, "EMAIL_VERIFICATION", EMAIL_VERIFY_TTL_MS);
+      await sendEmail({
+        to: email,
+        subject: "Verify your CINEFORGE AI email address",
+        text:
+          `You already started creating a CINEFORGE AI account with this email address, but it isn't verified yet.\n\n` +
+          `Verify it here:\n${env().APP_URL}/verify-email?token=${token}\n\n` +
+          `Your password is the one you chose the first time. If you don't remember it, set a new one here (this also verifies your email):\n${env().APP_URL}/forgot-password\n\n` +
+          `This link expires in 24 hours. If you did not try to sign up, ignore this email.`,
+      });
+      await writeAudit({ ...meta, actorId: existing.id, action: "auth.register.repeat_unverified", targetType: "User", targetId: existing.id });
+      return { ok: true };
+    }
     await sendEmail({
       to: email,
       subject: "Sign-up attempt on CINEFORGE AI",

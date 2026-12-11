@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Alert, Button, Field } from "@/src/components/ui";
+import { PasswordField } from "@/src/components/password-field";
 import {
   forgotPasswordAction,
   loginAction,
@@ -15,16 +16,52 @@ import {
 
 const initial: FormState = {};
 
+/** Only the email address is remembered on this device; passwords are left to the browser's password manager. */
+const REMEMBERED_EMAIL_KEY = "cineforge.rememberedEmail";
+
+function readRememberedEmail(): string {
+  try {
+    return localStorage.getItem(REMEMBERED_EMAIL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function saveRememberedEmail(remember: boolean, email: string) {
+  try {
+    if (remember && email) localStorage.setItem(REMEMBERED_EMAIL_KEY, email.trim().toLowerCase());
+    else localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+  } catch {
+    // Storage unavailable (private mode, blocked site data): sign-in still works.
+  }
+}
+
 export function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(loginAction, initial);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const [remember, setRemember] = useState(true);
+
+  useEffect(() => {
+    const saved = readRememberedEmail();
+    if (saved && emailRef.current && !emailRef.current.value) emailRef.current.value = saved;
+  }, []);
+
   return (
     <div className="flex flex-col gap-4">
-      <form action={action} className="flex flex-col gap-4">
+      <form
+        action={action}
+        onSubmit={() => saveRememberedEmail(remember, emailRef.current?.value ?? "")}
+        className="flex flex-col gap-4"
+      >
         <input type="hidden" name="next" value={next} />
         {state.message && <Alert tone="error">{state.message}</Alert>}
-        <Field label="Email" name="email" type="email" autoComplete="email" required defaultValue={state.values?.email} />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" required />
-        <div className="flex justify-end text-sm">
+        <Field ref={emailRef} label="Email" name="email" type="email" autoComplete="username" required defaultValue={state.values?.email} />
+        <PasswordField label="Password" name="password" autoComplete="current-password" required />
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <label className="flex items-center gap-2 text-muted">
+            <input type="checkbox" name="remember" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            Remember me
+          </label>
           <Link href="/forgot-password" className="text-muted hover:text-text">
             Forgot password?
           </Link>
@@ -73,10 +110,9 @@ export function RegisterForm() {
       {state.message && <Alert tone="error">{state.message}</Alert>}
       <Field label="Full name" name="name" autoComplete="name" required defaultValue={state.values?.name} error={state.errors?.name} />
       <Field label="Email" name="email" type="email" autoComplete="email" required defaultValue={state.values?.email} error={state.errors?.email} />
-      <Field
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="new-password"
         required
         minLength={12}
@@ -151,16 +187,15 @@ export function ResetPasswordForm({ token }: { token: string }) {
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="token" value={token} />
       {state.message && <Alert tone="error">{state.message}</Alert>}
-      <Field
+      <PasswordField
         label="New password"
         name="password"
-        type="password"
         autoComplete="new-password"
         required
         minLength={12}
         hint="At least 12 characters, with upper-case, lower-case and a number."
       />
-      <Field label="Confirm new password" name="confirm" type="password" autoComplete="new-password" required error={state.errors?.confirm} />
+      <PasswordField label="Confirm new password" name="confirm" autoComplete="new-password" required error={state.errors?.confirm} />
       <Button type="submit" disabled={pending}>
         Change password
       </Button>

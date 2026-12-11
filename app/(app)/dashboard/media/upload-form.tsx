@@ -15,10 +15,10 @@ const KINDS = [
 
 type Kind = (typeof KINDS)[number]["value"];
 
-export function UploadForm() {
+export function UploadForm({ projectId, defaultKind = "IMAGE" }: { projectId?: string; defaultKind?: Kind } = {}) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [kind, setKind] = useState<Kind>("IMAGE");
+  const [kind, setKind] = useState<Kind>(defaultKind);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const k = KINDS.find((x) => x.value === kind)!;
@@ -30,6 +30,7 @@ export function UploadForm() {
     if (!file) return setMsg({ tone: "error", text: "Choose a file to upload." });
 
     const q = new URLSearchParams({ kind, filename: file.name, rightsConfirmed: fd.get("rights") === "on" ? "1" : "0" });
+    if (projectId) q.set("projectId", projectId);
     if (kind === "PERSON") {
       q.set("subjectName", String(fd.get("subjectName") ?? ""));
       q.set("likenessConsent", fd.get("likeness") === "on" ? "1" : "0");
@@ -44,7 +45,7 @@ export function UploadForm() {
       if (!res.ok) return setMsg({ tone: "error", text: body.error ?? `Upload failed (${res.status})` });
       setMsg({ tone: "success", text: `Uploaded ${body.originalName ?? file.name}.` });
       (e.target as HTMLFormElement).reset();
-      setKind("IMAGE");
+      setKind(defaultKind);
       router.refresh();
     } catch {
       setMsg({ tone: "error", text: "Network error. Check your connection and try again." });

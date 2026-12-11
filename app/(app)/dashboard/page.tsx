@@ -28,6 +28,16 @@ async function Overview() {
         </div>
       )}
 
+      <Card className="card-3d mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-lg font-semibold">What do you want to create today?</h2>
+          <p className="mt-1 text-sm text-muted">Describe your idea, add your photos or logo, and we&apos;ll build the movie, cartoon or ad around it.</p>
+        </div>
+        <ButtonLink href="/dashboard/projects/new" className="h-11 shrink-0 px-6 text-base">
+          + Create
+        </ButtonLink>
+      </Card>
+
       <h2 className="mt-10 text-lg font-semibold">Studios</h2>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         {STUDIOS.map((s) => {

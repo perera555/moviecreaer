@@ -254,6 +254,7 @@ model Project {
   targetDurationSec   Int           @default(60)
   status              ProjectStatus @default(DRAFT)
   duplicatedFromId    String?
+  assets              UploadedAsset[]
   deletedAt           DateTime? // soft delete; purged by a retention job later
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
@@ -277,6 +278,9 @@ model UploadedAsset {
   id                 String    @id @default(cuid())
   ownerId            String
   owner              User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  // Optional: the project this file was added for. Files stay in the library if the project is removed.
+  projectId          String?
+  project            Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
   kind               AssetKind
   originalName       String    @db.VarChar(255)
   mimeType           String    @db.VarChar(100) // detected from file content, not the client's claim
@@ -293,6 +297,7 @@ model UploadedAsset {
 
   @@index([ownerId, deletedAt, createdAt])
   @@index([ownerId, kind])
+  @@index([projectId])
 }
 
 // ───────────────────────────── AI provider registry (Phase 3) ─────────────────────────────
