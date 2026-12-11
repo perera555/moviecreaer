@@ -17,14 +17,15 @@ export const metadata: Metadata = { title: "Super Admin", robots: { index: false
  */
 async function AdminHome() {
   const session = await getSession();
-  if (!session) return <Centered><AdminGate signedInEmail={null} pinConfigured={adminPinConfigured()} /></Centered>;
+  if (!session) return <Centered><AdminGate key="signed-out" signedInEmail={null} pinConfigured={adminPinConfigured()} /></Centered>;
 
   const user = session.user;
   const perms = await getUserPermissions(user.id);
   if (!perms.has("admin.access")) notFound();
 
   if (!(await isAdminUnlocked(session.sessionId))) {
-    return <Centered><AdminGate signedInEmail={user.email} pinConfigured={adminPinConfigured()} /></Centered>;
+    // `key` remounts the gate after sign-in so it opens on the PIN tab.
+    return <Centered><AdminGate key="signed-in" signedInEmail={user.email} pinConfigured={adminPinConfigured()} /></Centered>;
   }
 
   return <AdminContent userId={user.id} email={user.email} totpEnabled={user.totpEnabled} perms={perms} />;

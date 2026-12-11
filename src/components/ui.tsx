@@ -64,7 +64,7 @@ export function Field({
 }
 
 export function Card({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cx("rounded-2xl border border-border bg-surface p-6", className)} {...props} />;
+  return <div className={cx("depth rounded-2xl border border-border bg-surface p-6", className)} {...props} />;
 }
 
 export function Alert({ tone = "info", children }: { tone?: "info" | "error" | "success" | "warning"; children: ReactNode }) {

@@ -9,8 +9,33 @@ as complete until it has been implemented **and** tested.
 |---|---|---|
 | 0 | Project inspection and planning | ✅ Done (this document + `ARCHITECTURE.md`) |
 | 1 | Architecture and foundation | ✅ Done and tested (see below and `TESTING-REPORT.md`) |
-| 2 | Customer dashboard (projects, media library, settings) | ⏳ Next |
-| 3–14 | See `ARCHITECTURE.md` §8 | ⬜ Not started |
+| 2 | Customer dashboard (projects, media library, settings) | ✅ Done and tested |
+| 3 | Backend APIs & full Super Admin Panel | 🚧 In progress: schema + migration (AI providers/models, account suspension) and server services (customers, providers, settings, metrics, admin guard) written; **admin UI pages, REST endpoints and tests not done yet** |
+| 4–14 | See `ARCHITECTURE.md` §8 | ⬜ Not started |
+
+## Phase 2 deliverables (2026-12-11)
+
+- **Projects:** create, save, resume (detail page), edit, duplicate, soft-delete, filter by studio ("My movies / animations / advertisements") and archived.
+  - The **studio is fixed** at creation.
+  - Visual styles are restricted per studio (no cartoon styles in Live-Action, no photorealism in Animation). MIXED needs an explicit customer request.
+  - The style is **locked once production starts**.
+  - All of these rules are enforced in the service **and** by database CHECK constraints.
+- **Media library:** uploads stream to disk with per-type size caps (images 20 MB, video 200 MB, audio 50 MB).
+  - The **real file type is detected from content** (SVG/HTML refused). Every file has a SHA-256 hash and a recorded rights confirmation.
+  - **Photos of people require the person's name and likeness consent** (stored as ConsentRecords).
+  - Files are private and served only to their owner, with nosniff and a sandbox CSP. Delete removes the file.
+- **Account settings:** profile (name, company, country, time zone, language: English/Sinhala/Tamil/Hindi) and a **personal-data export** (JSON, secrets excluded).
+- **Dashboard overview:** real per-studio counts, recent projects, storage usage.
+- **3D design language** (owner request): layered depth, perspective tilt cards, a 3D hero scene with floating studio screens, and 3D animated cartoon as the default animation style.
+- **Development helpers:** `/dev/mail` inbox (development only, 404 in production) and an optional seeded demo customer.
+- **Data isolation:** every query is scoped by owner. Tests prove one customer cannot read, edit, duplicate or delete another's projects or files.
+
+**Storage:** only the `local` driver exists (development). It is refused in production. An S3-compatible driver (R2/S3/B2) will be added when bucket credentials are provided.
+
+**Database switch:** `prisma dev` (PGlite) dropped connections under concurrent load (`P1017`, found by the e2e
+upload test). Development now uses a private PostgreSQL 18 cluster (`scripts/local-postgres.mjs`, port 5434) that
+leaves the machine's existing PostgreSQL service untouched. New migrations: `npm run db:new-migration -- <name>`, then `npm run db:migrate`.
+`src/server/db.ts` now rebuilds its cached client when `DATABASE_URL` changes, so a running dev server picks up a new database.
 
 ## Phase 1 deliverables (2026-12-11)
 
@@ -23,8 +48,8 @@ as complete until it has been implemented **and** tested.
 - **UI:** design tokens for light and dark, studio accents (Live-Action amber, Animation violet, Advertising teal), marketing landing page, auth pages, dashboard shell, security settings.
 - **Docs:** README, ENVIRONMENT-VARIABLES, SECURITY, DATABASE-DESIGN, TESTING-REPORT, `.env.example`.
 
-**Local development DB:** the machine's PostgreSQL 18 service needs a password that wasn't available, so
-development uses Prisma's local Postgres (`npm run db:dev`). Switching to any PostgreSQL only means changing `DATABASE_URL`.
+**Local development DB:** the machine's PostgreSQL 18 service needs a password that wasn't available. Phase 1 used
+Prisma's local Postgres, which was replaced in Phase 2 (see above). Switching to any PostgreSQL only means changing `DATABASE_URL`.
 
 **Not integrated (clearly marked):** email delivery via Resend is coded but untested. Development uses the
 DB outbox. Dashboard items for later phases are shown disabled with their phase number.
@@ -92,8 +117,9 @@ because they change. They get checked against official documentation at
 integration time (Phase 6) and recorded in the provider registry together
 with a "last verified" date.
 
-### Information only the owner can provide
-- Company legal name, registered address, jurisdiction and contact details (needed for the legal documents and invoices)
-- Operating countries (decides which payment gateways and privacy laws apply)
-- Domain name (the spec uses `cineforge.com` as an example)
-- Lawyer review of every legal draft before it is published
+### Business details (from the owner, 2026-12-11)
+- **Domain (confirmed):** dhanushkaperera.com. `cineforge.` for the public site, `app.cineforge.` for customers, `admin.cineforge.` for the Super Admin Panel, `api.cineforge.` for the API.
+- **Target markets:** Sri Lanka, Australia, New Zealand, United Kingdom, United States, plus other supported international markets. This means multi-currency, international subscriptions and regional tax.
+- **Legal company name: NOT confirmed.** It stays configurable. No registration details, address, tax number or contact info will be invented. The domain is not the company name.
+- Legal documents stay **editable drafts** and are never published until company details and jurisdiction are confirmed and legally reviewed.
+- Payments stay in **test mode** until the business account and gateway are verified. Pricing, tax, currency, subscription and credit rules will be configurable in the Super Admin Panel.

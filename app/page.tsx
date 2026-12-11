@@ -33,6 +33,53 @@ const steps = [
   ["Export", "Render MP4 in 16:9, 9:16, 1:1 or 4:5 for YouTube, Reels or TikTok."],
 ];
 
+/** Decorative 3D scene: one floating "screen" per studio, stacked in depth. Pure CSS. */
+function StudioScene() {
+  const screens = [
+    { label: "Advertisement", accent: "var(--ads)", z: -140, x: 70, y: -60 },
+    { label: "3D Animation", accent: "var(--anim)", z: -40, x: 30, y: -20 },
+    { label: "Live-Action", accent: "var(--live)", z: 60, x: -10, y: 20 },
+  ];
+  return (
+    <div className="scene relative mx-auto hidden h-80 w-full max-w-md sm:block" aria-hidden="true">
+      <div className="scene-rig h-56 w-80 translate-x-8 translate-y-10">
+        {screens.map((s) => (
+          <div
+            key={s.label}
+            className="scene-screen"
+            style={{ transform: `translate3d(${s.x}px, ${s.y}px, ${s.z}px)`, borderTop: `3px solid ${s.accent}` }}
+          >
+            <div
+              className="flex h-[70%] items-center justify-center"
+              style={{ background: `linear-gradient(135deg, color-mix(in oklab, ${s.accent} 35%, transparent), transparent 75%)` }}
+            >
+              <span
+                className="flex size-12 items-center justify-center rounded-full"
+                style={{ background: s.accent, boxShadow: `0 10px 30px -6px ${s.accent}` }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--bg)">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+              </span>
+            </div>
+            <div className="flex flex-col gap-2 p-3">
+              <span className="text-xs font-semibold" style={{ color: s.accent }}>
+                {s.label}
+              </span>
+              {/* mini timeline */}
+              <div className="flex gap-1">
+                {[38, 22, 30, 10].map((w, i) => (
+                  <span key={i} className="h-1.5 rounded-full" style={{ width: `${w}%`, background: s.accent, opacity: 0.35 + i * 0.15 }} />
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
@@ -48,21 +95,27 @@ export default function Home() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6">
-        <section className="py-16 sm:py-24">
-          <p className="mb-4 text-sm font-medium text-brand">AI movie, animation &amp; advertising production</p>
-          <h1 className="max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-6xl">
-            From an idea to a finished film, one scene at a time.
-          </h1>
-          <p className="mt-6 max-w-2xl text-lg text-muted">
-            Three dedicated studios, an AI Creative Director that plans your production with you, and a professional
-            multitrack editor to finish it. No video-production experience needed.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <ButtonLink href="/register">Create your account</ButtonLink>
-            <ButtonLink href="#studios" variant="secondary">
-              Explore the studios
-            </ButtonLink>
+        <section className="relative grid items-center gap-12 overflow-hidden py-16 sm:py-24 lg:grid-cols-2">
+          <div className="stage-floor" aria-hidden="true" />
+          <div className="relative">
+            <p className="mb-4 text-sm font-medium text-brand">AI movie, animation &amp; advertising production</p>
+            <h1 className="text-3d max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-6xl">
+              From an idea to a finished film, one scene at a time.
+            </h1>
+            <p className="mt-6 max-w-2xl text-lg text-muted">
+              Three dedicated studios, an AI Creative Director that plans your production with you, and a professional
+              multitrack editor to finish it. No video-production experience needed.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <ButtonLink href="/register" className="depth">
+                Create your account
+              </ButtonLink>
+              <ButtonLink href="#studios" variant="secondary">
+                Explore the studios
+              </ButtonLink>
+            </div>
           </div>
+          <StudioScene />
         </section>
 
         <section id="studios" aria-labelledby="studios-h" className="py-12">
@@ -74,7 +127,7 @@ export default function Home() {
             {studios.map((s) => (
               <article
                 key={s.name}
-                className="flex flex-col rounded-2xl border border-border bg-surface p-6"
+                className="card-3d flex flex-col rounded-2xl border border-border bg-surface p-6"
                 style={{ borderTop: `3px solid ${s.accent}` }}
               >
                 <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: s.accent }}>
@@ -103,7 +156,7 @@ export default function Home() {
           </h2>
           <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {steps.map(([title, body], i) => (
-              <li key={title} className="rounded-2xl border border-border bg-surface p-5">
+              <li key={title} className="card-3d rounded-2xl border border-border bg-surface p-5">
                 <span className="font-mono text-xs text-muted">0{i + 1}</span>
                 <h3 className="mt-1 font-semibold">{title}</h3>
                 <p className="mt-1 text-sm text-muted">{body}</p>

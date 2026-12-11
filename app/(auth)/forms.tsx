@@ -53,7 +53,21 @@ export function ResendVerificationForm({ email }: { email: string }) {
 
 export function RegisterForm() {
   const [state, action, pending] = useActionState(registerAction, initial);
-  if (state.ok) return <Alert tone="success">{state.message}</Alert>;
+  if (state.ok)
+    return (
+      <div className="flex flex-col gap-3">
+        <Alert tone="success">{state.message}</Alert>
+        {process.env.NODE_ENV !== "production" && (
+          <p className="text-sm text-muted">
+            Development mode: emails are not really sent. Open the{" "}
+            <Link href="/dev/mail" className="text-brand underline">
+              dev mail inbox
+            </Link>{" "}
+            to click your verification link.
+          </p>
+        )}
+      </div>
+    );
   return (
     <form action={action} className="flex flex-col gap-4">
       {state.message && <Alert tone="error">{state.message}</Alert>}

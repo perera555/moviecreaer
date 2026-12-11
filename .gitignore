@@ -34,6 +34,13 @@ yarn-error.log*
 .env*
 !.env.example
 
+# local file storage (development uploads)
+/storage/
+
+# Playwright output
+/test-results/
+/playwright-report/
+
 # generated Prisma client (recreated by `npm install` / `prisma generate`)
 /src/generated/
 

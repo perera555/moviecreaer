@@ -1,0 +1,128 @@
+import { expect, test } from "@playwright/test";
+import { cleanupUsers, tokenFromOutbox, TINY_PNG } from "./helpers";
+
+const run = Date.now().toString(36);
+const email = `e2e+${run}@example.test`;
+const password = "E2e-Password-123";
+
+test.afterAll(async () => {
+  await cleanupUsers(`e2e+${run}%`);
+});
+
+test("customer journey: register → verify → sign in → project → upload → settings → sign out", async ({ page }) => {
+  // Landing page
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /From an idea to a finished film/ })).toBeVisible();
+
+  // Protected page redirects to login
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login\?next=%2Fdashboard/);
+
+  // Register
+  await page.goto("/register");
+  await page.getByLabel("Full name").fill("E2E Customer");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText(/Check your inbox/)).toBeVisible();
+
+  // Unverified sign-in is refused
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText(/verify your email address first/)).toBeVisible();
+
+  // Verify via the emailed link
+  await page.goto(`/verify-email?token=${await tokenFromOutbox(email, "/verify-email")}`);
+  await expect(page.getByText(/Your email address is verified/)).toBeVisible();
+
+  // Sign in
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { name: "Welcome, E2E Customer" })).toBeVisible();
+
+  // Customers cannot open the admin panel past the gate: after sign-in, /admin is a 404.
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+
+  // Create an animation project
+  await page.goto("/dashboard/projects/new?studio=ANIMATION");
+  await page.getByLabel("Title").fill("Space Cat Adventures");
+  await page.getByLabel("Visual style").selectOption("CARTOON_3D");
+  await page.getByLabel("Genre / type").selectOption("Children's");
+  await page.getByLabel("Aspect ratio").selectOption("9:16");
+  await page.getByLabel("Target length (seconds)").fill("90");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("heading", { name: "Space Cat Adventures" })).toBeVisible();
+  await expect(page.getByText("Cartoon & Animation Studio").first()).toBeVisible();
+
+  // Live-action studio does not offer cartoon styles
+  await page.goto("/dashboard/projects/new?studio=LIVE_ACTION");
+  const styles = await page.getByLabel("Visual style").locator("option").allTextContents();
+  expect(styles).toEqual(["Photorealistic live-action", "Mixed live-action + animation"]);
+
+  // Edit + duplicate
+  await page.goto("/dashboard/projects?studio=ANIMATION");
+  await page.getByRole("link", { name: /Space Cat Adventures/ }).click();
+  await page.getByLabel("Title").fill("Space Cat Adventures II");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.getByRole("button", { name: "Duplicate" }).click();
+  await expect(page.getByRole("heading", { name: "Space Cat Adventures II (copy)" })).toBeVisible();
+
+  // Delete the copy (two-step)
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/projects$/);
+  // Next.js 16 (Cache Components) keeps recently visited routes mounted but hidden for instant
+  // back/forward navigation, so only count *visible* matches.
+  await expect(page.getByText("Space Cat Adventures II (copy)").filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByText("Space Cat Adventures II", { exact: true }).filter({ visible: true })).toHaveCount(1);
+
+  // Upload a logo
+  await page.goto("/dashboard/media");
+  await page.getByLabel("What are you uploading?").selectOption("LOGO");
+  await page.getByLabel("File", { exact: true }).setInputFiles({ name: "brand-logo.png", mimeType: "image/png", buffer: TINY_PNG });
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Upload" }).click();
+  await expect(page.getByText("Uploaded brand-logo.png.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "brand-logo.png" })).toBeVisible();
+
+  // A disguised file is refused by content sniffing
+  await page.getByLabel("File", { exact: true }).setInputFiles({ name: "fake.png", mimeType: "image/png", buffer: Buffer.from("<html><script>alert(1)</script></html>".padEnd(80)) });
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Upload" }).click();
+  await expect(page.getByText(/Unsupported file format/)).toBeVisible();
+
+  // Settings
+  await page.goto("/dashboard/settings");
+  await page.getByLabel("Country code").fill("LK");
+  await page.getByLabel("Time zone").fill("Asia/Colombo");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Profile saved.")).toBeVisible();
+
+  // Data export downloads JSON for this account
+  const res = await page.request.get("/api/v1/account/export");
+  expect(res.status()).toBe(200);
+  const data = (await res.json()) as { account: { email: string }; assets: unknown[] };
+  expect(data.account.email).toBe(email);
+  expect(data.assets.length).toBe(1);
+
+  // Sign out
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test("uploads are rejected without a session or from another origin", async ({ request }) => {
+  const anon = await request.post("/api/v1/assets?kind=IMAGE&filename=a.png&rightsConfirmed=1", { data: TINY_PNG, headers: { Origin: "http://localhost:3200" } });
+  expect(anon.status()).toBe(401);
+  const cross = await request.post("/api/v1/assets?kind=IMAGE&filename=a.png&rightsConfirmed=1", { data: TINY_PNG, headers: { Origin: "https://evil.example" } });
+  expect(cross.status()).toBe(403);
+});

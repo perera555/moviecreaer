@@ -27,6 +27,8 @@ model User {
   passwordHash    String
   emailVerifiedAt DateTime?
   status          UserStatus @default(ACTIVE)
+  suspendedReason String?    @db.VarChar(500)
+  suspendedAt     DateTime?
 
   // TOTP two-factor authentication. Secret is AES-256-GCM encrypted at rest.
   totpSecretEnc    String?
@@ -48,6 +50,8 @@ model User {
   auditLogs        AuditLog[]        @relation("AuditActor")
   consents         ConsentRecord[]
   legalAcceptances LegalAcceptance[]
+  projects         Project[]
+  assets           UploadedAsset[]
 
   @@index([status])
   @@index([createdAt])
@@ -204,6 +208,168 @@ model EmailOutbox {
   createdAt DateTime  @default(now())
 
   @@index([to, createdAt])
+}
+
+// ───────────────────────────── Projects (Phase 2) ─────────────────────────────
+
+// The studio is fixed when a project is created and never changes, so a live-action film can
+// never silently become a cartoon. Allowed visual styles per studio live in src/server/projects/styles.ts.
+enum Studio {
+  LIVE_ACTION
+  ANIMATION
+  ADVERTISING
+}
+
+enum VisualStyle {
+  PHOTOREALISTIC
+  CARTOON_2D
+  CARTOON_3D
+  ANIME_INSPIRED
+  STORYBOOK
+  COMIC_BOOK
+  MOTION_GRAPHICS
+  WHITEBOARD
+  EXPLAINER
+  MIXED // only with an explicit customer request (mixedStyleRequested = true)
+}
+
+enum ProjectStatus {
+  DRAFT
+  IN_PRODUCTION
+  COMPLETED
+  ARCHIVED
+}
+
+model Project {
+  id                  String        @id @default(cuid())
+  ownerId             String
+  owner               User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title               String        @db.VarChar(120)
+  description         String?       @db.VarChar(2000)
+  studio              Studio
+  visualStyle         VisualStyle
+  mixedStyleRequested Boolean       @default(false)
+  genre               String?       @db.VarChar(40)
+  aspectRatio         String        @default("16:9") @db.VarChar(5)
+  targetDurationSec   Int           @default(60)
+  status              ProjectStatus @default(DRAFT)
+  duplicatedFromId    String?
+  deletedAt           DateTime? // soft delete; purged by a retention job later
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@index([ownerId, deletedAt, updatedAt])
+  @@index([ownerId, studio])
+}
+
+// ───────────────────────────── Media library (Phase 2) ─────────────────────────────
+
+enum AssetKind {
+  IMAGE // general reference image (location, mood, style)
+  LOGO // brand logo, preserved exactly, never redesigned without approval
+  PRODUCT // product photograph
+  PERSON // photo of a real person: requires likeness consent
+  VIDEO
+  AUDIO
+}
+
+model UploadedAsset {
+  id                 String    @id @default(cuid())
+  ownerId            String
+  owner              User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  kind               AssetKind
+  originalName       String    @db.VarChar(255)
+  mimeType           String    @db.VarChar(100) // detected from file content, not the client's claim
+  sizeBytes          Int
+  sha256             String    @db.VarChar(64)
+  storageDriver      String    @db.VarChar(20)
+  storageKey         String    @unique
+  // Rights: the customer confirmed they own or are licensed to use this file.
+  rightsConfirmedAt  DateTime
+  containsRealPerson Boolean   @default(false)
+  subjectName        String?   @db.VarChar(120) // the person depicted, when containsRealPerson
+  deletedAt          DateTime?
+  createdAt          DateTime  @default(now())
+
+  @@index([ownerId, deletedAt, createdAt])
+  @@index([ownerId, kind])
+}
+
+// ───────────────────────────── AI provider registry (Phase 3) ─────────────────────────────
+// Admin-managed record of commercially authorised AI providers and models. A model can be used
+// in production only when: provider.approved && provider.status == ACTIVE && model.approved && model.enabled.
+// Adapters (Phase 6) are only marked ACTIVE after a real, successful test call.
+
+enum ProviderKind {
+  VIDEO
+  IMAGE
+  VOICE
+  MUSIC
+  LLM
+}
+
+enum ProviderStatus {
+  NOT_INTEGRATED // registered for evaluation; no working adapter
+  TESTING // adapter exists, test-mode only
+  ACTIVE // adapter verified with a real call
+  DISABLED
+}
+
+enum CommercialUse {
+  UNKNOWN
+  ALLOWED
+  RESTRICTED
+  PROHIBITED
+}
+
+model AIProvider {
+  id             String         @id @default(cuid())
+  key            String         @unique @db.VarChar(40) // e.g. "runway"
+  name           String         @db.VarChar(80)
+  kind           ProviderKind
+  website        String?        @db.VarChar(300)
+  docsUrl        String?        @db.VarChar(300)
+  termsUrl       String?        @db.VarChar(300)
+  status         ProviderStatus @default(NOT_INTEGRATED)
+  commercialUse  CommercialUse  @default(UNKNOWN)
+  dataRetention  String?        @db.VarChar(1000)
+  pricingNotes   String?        @db.VarChar(2000)
+  regions        String?        @db.VarChar(500)
+  notes          String?        @db.VarChar(4000)
+  // API key, AES-256-GCM encrypted. Never returned to any client; only the last 4 characters are shown.
+  apiKeyEnc      String?
+  apiKeyLast4    String?        @db.VarChar(4)
+  approved       Boolean        @default(false)
+  approvedById   String?
+  approvedAt     DateTime?
+  lastVerifiedAt DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  models         AIModel[]
+
+  @@index([kind, status])
+}
+
+model AIModel {
+  id             String     @id @default(cuid())
+  providerId     String
+  provider       AIProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  key            String     @db.VarChar(80) // provider's model identifier
+  name           String     @db.VarChar(120)
+  capabilities   String[] // e.g. TEXT_TO_VIDEO, IMAGE_TO_VIDEO, TEXT_TO_IMAGE, TTS
+  styles         String[] // VisualStyle values this model can actually produce
+  maxDurationSec Int?
+  resolutions    String[] // e.g. 720p, 1080p, 4K
+  aspectRatios   String[]
+  // Credits charged per unit (per second of video, per image, per 1k characters…). Set in Phase 11.
+  creditCost     Int?
+  costUnit       String?    @db.VarChar(30)
+  enabled        Boolean    @default(false)
+  approved       Boolean    @default(false)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@unique([providerId, key])
 }
 
 // ───────────────────────────── Consent & legal ─────────────────────────────

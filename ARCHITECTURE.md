@@ -3,13 +3,13 @@
 ## 1. System overview
 
 ```
-                ┌──────────────────────────── Vercel ────────────────────────────┐
- Browser ──────▶│ Next.js 16 app (one codebase, host-based routing via proxy.ts) │
-                │   cineforge.com        → (marketing) route group               │
-                │   app.cineforge.com    → (app) customer dashboard + studios    │
-                │   admin.cineforge.com  → (admin) Super Admin Panel             │
-                │   api.cineforge.com    → /api route handlers (REST, versioned) │
-                └───────┬───────────────────────────┬────────────────────────────┘
+                ┌──────────────────────────── Vercel ─────────────────────────────────────┐
+ Browser ──────▶│ Next.js 16 app (one codebase, host-based routing via proxy.ts)          │
+                │   cineforge.dhanushkaperera.com        → (marketing) route group        │
+                │   app.cineforge.dhanushkaperera.com    → (app) dashboard + studios      │
+                │   admin.cineforge.dhanushkaperera.com  → (admin) Super Admin Panel      │
+                │   api.cineforge.dhanushkaperera.com    → /api route handlers (REST, v1) │
+                └───────┬───────────────────────────┬─────────────────────────────────────┘
                         │ Prisma                    │ enqueue jobs (BullMQ)
                         ▼                           ▼
                  ┌─────────────┐             ┌─────────────┐

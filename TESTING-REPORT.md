@@ -1,5 +1,32 @@
 # Testing report
 
+## Phase 2, 2026-12-11
+
+Environment: Windows 11, Node 24.18.1, PostgreSQL 18 (private project cluster, port 5434), Next.js 16.5.1, Microsoft Edge.
+
+| Check | Command | Result |
+|---|---|---|
+| TypeScript (strict) | `npm run typecheck` | ✅ No errors |
+| Lint | `npm run lint` | ✅ No errors |
+| Production build | `npm run build` | ✅ Compiled, 21 pages generated |
+| Unit + integration tests | `npm test` | ✅ **41/41 passed** (3 files) |
+| Browser end-to-end | `npm run test:e2e` | ✅ **3/3 passed** |
+
+**Phase 2 integration tests** (`phase2.integration.test.ts`): studio/style rules (immutable studio, per-studio
+styles, MIXED needs explicit request, style locked once production starts), DB CHECK constraints reject invalid
+rows even when the service is bypassed, owner isolation (another customer can't read, edit, duplicate or delete),
+upload magic-byte detection (SVG/HTML refused, extension spoofing caught), size caps, likeness consent required
+for person uploads, account export excludes secrets.
+
+**End-to-end** (`e2e/`): customer registers, verifies via the outbox link, signs in, creates and edits a project,
+uploads an image and sees it in the media library; Super Admin passes the password tab then the PIN tab and sees
+the panel, while a wrong PIN is rejected.
+
+**Found and fixed:** the e2e upload failed with `P1017 ConnectionClosed` on `prisma dev` (PGlite allows effectively
+one connection). Moved development to real PostgreSQL, after which the suite passes.
+
+**Not yet covered:** real email delivery (no email provider configured), S3-compatible storage (no bucket yet).
+
 ## Phase 1, 2026-12-11
 
 Environment: Windows 11, Node 24.18.1, local Prisma Postgres (`prisma dev`), Next.js 16.5.1.
@@ -42,5 +69,5 @@ integrity and sensitive-permission restrictions.
 
 ### Not yet covered
 
-- Browser end-to-end tests (Playwright) of the forms, including the admin tab flow. The underlying logic is covered by the integration tests above. Playwright is planned for Phase 2.
+- Browser end-to-end tests: added in Phase 2 (see above).
 - Real email delivery (Resend): not tested, no account configured.

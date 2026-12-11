@@ -3,9 +3,9 @@
 Commercial AI production platform for **live-action movies**, **cartoons & animation** and
 **business advertisements**, with a professional multitrack editor.
 
-> **Status:** Phase 1 (foundation) is complete and tested. The production studios, AI generation,
-> editor, billing and other modules are **not built yet**. See [DEVELOPMENT-REPORT.md](DEVELOPMENT-REPORT.md)
-> for exact status and [ARCHITECTURE.md](ARCHITECTURE.md) for the plan.
+> **Status:** Phases 1–2 (foundation, customer dashboard) are complete and tested. The production
+> studios, AI generation, editor, billing and other modules are **not built yet**. See
+> [DEVELOPMENT-REPORT.md](DEVELOPMENT-REPORT.md) for exact status and [ARCHITECTURE.md](ARCHITECTURE.md) for the plan.
 
 ## Stack
 
@@ -26,17 +26,22 @@ copy .env.example .env           # then fill in values (see ENVIRONMENT-VARIABLE
 
 ### Database
 
-The quickest option needs no PostgreSQL install and no password. It uses Prisma's local Postgres:
+If PostgreSQL is installed (for example PostgreSQL 18 on Windows), create a **private project cluster**. It
+uses the installed binaries but its own data folder (`%LOCALAPPDATA%\cineforge\pgdata`) and port (5434), so it
+never touches your existing PostgreSQL service and needs no existing password:
 
 ```powershell
-npm run db:dev                   # starts a local Postgres in the background and prints DATABASE_URL
-# paste that URL into .env as DATABASE_URL
-npm run db:migrate               # applies migrations
-npm run db:seed                  # roles, permissions and the first Super Admin (from SEED_* vars)
+npm run db:local:init            # one time: creates the cluster + "cineforge" DB, writes DATABASE_URL to .env
+npm run db:migrate               # applies migrations (prisma migrate deploy)
+npm run db:seed                  # roles, permissions, first Super Admin and optional demo customer (SEED_* vars)
 ```
 
-You can also use your own PostgreSQL (for example a local PostgreSQL 18 service, Neon or Supabase). Put its
-connection string in `DATABASE_URL` and run the same migrate and seed commands.
+After a reboot run `npm run db:local:start` (`db:local:stop` and `db:local:status` also exist).
+Overrides: `PG_BIN`, `PG_DATA`, `PG_PORT`.
+
+You can also use any other PostgreSQL (Neon, Supabase, your own server): put its connection string in
+`DATABASE_URL` and run the same migrate and seed commands. `npm run db:dev` (Prisma's PGlite server) still works
+for quick reads but is **not recommended**: it allows effectively one connection and drops under concurrent load.
 
 ### Run
 
@@ -44,8 +49,10 @@ connection string in `DATABASE_URL` and run the same migrate and seed commands.
 npm run dev                      # http://localhost:3000
 ```
 
-- Customer sign-up: `/register`. In development, verification and reset emails are printed in the terminal
-  running `npm run dev` and stored in the `EmailOutbox` table.
+- Customer sign-up: `/register`. In development, emails are not really sent: open **http://localhost:3000/dev/mail**
+  to click verification and reset links. Or sign in with the seeded demo customer (`SEED_DEMO_CUSTOMER_*` in `.env`).
+- **Slow dev server on Windows?** If Next.js logs "Slow filesystem detected", add the project folder to
+  Windows Security → Virus & threat protection → Exclusions.
 - Super Admin panel: `/admin`. Tab 1: sign in with the seeded Super Admin email and password. Tab 2: enter
   `ADMIN_PIN`. The unlock lasts 12 hours per session. Turn on 2FA under Dashboard → Security.
 
@@ -57,9 +64,10 @@ npm run dev                      # http://localhost:3000
 | `npm run lint` | ESLint (flat config) |
 | `npm run typecheck` | TypeScript, no emit |
 | `npm test` | Vitest unit and integration tests (needs the database running and seeded) |
-| `npm run db:dev` | Start the local Prisma Postgres server |
-| `npm run db:migrate` | Create/apply migrations in development |
-| `npm run db:deploy` | Apply migrations in production |
+| `npm run test:e2e` | Playwright browser tests in Microsoft Edge (run `npm run build` first) |
+| `npm run db:new-migration -- <name>` | Generate a migration by diffing the live DB against the schema |
+| `npm run db:local:init` / `start` / `stop` / `status` | Private project PostgreSQL cluster (port 5434) |
+| `npm run db:migrate` | Apply migrations (`prisma migrate deploy`) |
 | `npm run db:seed` | Sync roles/permissions and create the first Super Admin |
 
 ## Documentation

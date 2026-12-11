@@ -68,8 +68,41 @@ async function seedSuperAdmin() {
   console.log(`Super Admin ready: ${email}${existing ? " (existing user)" : ""}. Enable 2FA after first sign-in.`);
 }
 
+/**
+ * Optional verified demo customer for local development (SEED_DEMO_CUSTOMER_EMAIL / _PASSWORD).
+ * Refused when NODE_ENV=production.
+ */
+async function seedDemoCustomer() {
+  const email = process.env.SEED_DEMO_CUSTOMER_EMAIL?.trim().toLowerCase();
+  const password = process.env.SEED_DEMO_CUSTOMER_PASSWORD;
+  if (!email || !password) return;
+  if (process.env.NODE_ENV === "production") {
+    console.log("Skipping demo customer: not created in production.");
+    return;
+  }
+  const pw = passwordSchema.safeParse(password);
+  if (!pw.success) throw new Error(`SEED_DEMO_CUSTOMER_PASSWORD: ${pw.error.issues[0]?.message}`);
+  const role = await db.role.findUniqueOrThrow({ where: { key: "CUSTOMER" } });
+  const existing = await db.user.findUnique({ where: { email } });
+  if (!existing) {
+    await db.user.create({
+      data: {
+        email,
+        name: "Demo Customer",
+        passwordHash: await hashPassword(password),
+        emailVerifiedAt: new Date(),
+        profile: { create: {} },
+        roles: { create: { roleId: role.id, grantedBy: "seed" } },
+        consents: { create: [{ type: "TERMS_OF_SERVICE", granted: true }, { type: "PRIVACY_POLICY", granted: true }] },
+      },
+    });
+  }
+  console.log(`Demo customer ready: ${email}${existing ? " (existing user)" : ""}.`);
+}
+
 syncRbac()
   .then(seedSuperAdmin)
+  .then(seedDemoCustomer)
   .finally(() => db.$disconnect())
   .catch((e) => {
     console.error(e);

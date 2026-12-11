@@ -8,14 +8,19 @@ import { logoutAction } from "@/app/(auth)/actions";
 
 const nav: { href: string; label: string; phase?: number }[] = [
   { href: "/dashboard", label: "Overview" },
-  { href: "/dashboard/security", label: "Security" },
-  { href: "#", label: "Projects", phase: 2 },
-  { href: "#", label: "Media library", phase: 2 },
-  { href: "#", label: "Live-Action Studio", phase: 5 },
-  { href: "#", label: "Animation Studio", phase: 5 },
-  { href: "#", label: "Advertisement Studio", phase: 5 },
-  { href: "#", label: "Video Editor", phase: 8 },
+  { href: "/dashboard/projects", label: "My projects" },
+  { href: "/dashboard/projects?studio=LIVE_ACTION", label: "My movies" },
+  { href: "/dashboard/projects?studio=ANIMATION", label: "My animations" },
+  { href: "/dashboard/projects?studio=ADVERTISING", label: "My advertisements" },
+  { href: "/dashboard/media", label: "Media library" },
+  { href: "#", label: "Characters", phase: 5 },
+  { href: "#", label: "Voice & music", phase: 7 },
+  { href: "#", label: "Video editor", phase: 8 },
+  { href: "#", label: "Social media", phase: 10 },
   { href: "#", label: "Credits & billing", phase: 11 },
+  { href: "#", label: "Licences & legal", phase: 12 },
+  { href: "/dashboard/settings", label: "Account settings" },
+  { href: "/dashboard/security", label: "Security" },
 ];
 
 async function UserMenu() {

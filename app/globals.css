@@ -107,9 +107,110 @@ body {
   outline-offset: 2px;
 }
 
+/* ───────────── 3D design language ─────────────
+   Layered depth (stacked shadows + top highlight), perspective tilt on hover,
+   and a perspective "stage" for the landing-page scene. All motion is disabled
+   under prefers-reduced-motion (see below).                                    */
+
+:root {
+  --shadow-3d: 0 1px 0 0 rgb(255 255 255 / 0.6) inset, 0 1px 2px rgb(16 16 24 / 0.06), 0 6px 12px -2px rgb(16 16 24 / 0.08),
+    0 18px 36px -8px rgb(16 16 24 / 0.12);
+  --shadow-3d-hover: 0 1px 0 0 rgb(255 255 255 / 0.7) inset, 0 2px 4px rgb(16 16 24 / 0.08), 0 14px 24px -6px rgb(16 16 24 / 0.14),
+    0 32px 56px -12px rgb(16 16 24 / 0.2);
+  --stage-grid: rgb(16 16 24 / 0.07);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --shadow-3d: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 16px -4px rgb(0 0 0 / 0.5),
+      0 24px 48px -12px rgb(0 0 0 / 0.6);
+    --shadow-3d-hover: 0 1px 0 0 rgb(255 255 255 / 0.09) inset, 0 2px 4px rgb(0 0 0 / 0.45), 0 16px 28px -6px rgb(0 0 0 / 0.55),
+      0 40px 72px -16px rgb(0 0 0 / 0.7);
+    --stage-grid: rgb(255 255 255 / 0.06);
+  }
+}
+:root[data-theme="dark"] {
+  --shadow-3d: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 16px -4px rgb(0 0 0 / 0.5),
+    0 24px 48px -12px rgb(0 0 0 / 0.6);
+  --shadow-3d-hover: 0 1px 0 0 rgb(255 255 255 / 0.09) inset, 0 2px 4px rgb(0 0 0 / 0.45), 0 16px 28px -6px rgb(0 0 0 / 0.55),
+    0 40px 72px -16px rgb(0 0 0 / 0.7);
+  --stage-grid: rgb(255 255 255 / 0.06);
+}
+
+/* Raised surface with layered depth. */
+.depth {
+  box-shadow: var(--shadow-3d);
+}
+
+/* Interactive card: lifts and tilts toward the viewer on hover/focus. */
+.card-3d {
+  box-shadow: var(--shadow-3d);
+  transform: perspective(1000px) rotateX(0deg) translateY(0);
+  transition: transform 300ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 300ms ease;
+  will-change: transform;
+}
+.card-3d:hover,
+.card-3d:focus-within {
+  transform: perspective(1000px) rotateX(4deg) translateY(-6px);
+  box-shadow: var(--shadow-3d-hover);
+}
+
+/* Landing-page 3D stage: receding perspective floor grid. */
+.stage-floor {
+  position: absolute;
+  inset: auto -20% -10% -20%;
+  height: 60%;
+  background-image: linear-gradient(var(--stage-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--stage-grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+  transform: perspective(600px) rotateX(62deg);
+  transform-origin: center top;
+  mask-image: linear-gradient(to bottom, black 10%, transparent 85%);
+  pointer-events: none;
+}
+
+/* Three floating "screens", one per studio, arranged in 3D space. */
+.scene {
+  perspective: 1200px;
+}
+.scene-rig {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(14deg) rotateY(-22deg);
+  animation: rig-float 9s ease-in-out infinite;
+}
+.scene-screen {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-3d-hover);
+  transform-style: preserve-3d;
+  overflow: hidden;
+}
+@keyframes rig-float {
+  0%,
+  100% {
+    transform: rotateX(14deg) rotateY(-22deg) translateY(0);
+  }
+  50% {
+    transform: rotateX(10deg) rotateY(-14deg) translateY(-10px);
+  }
+}
+
+/* Extruded 3D headline text. */
+.text-3d {
+  text-shadow: 0 1px 0 color-mix(in oklab, var(--text) 18%, transparent), 0 2px 0 color-mix(in oklab, var(--text) 12%, transparent),
+    0 3px 0 color-mix(in oklab, var(--text) 8%, transparent), 0 12px 24px color-mix(in oklab, var(--brand) 18%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
     animation: none !important;
+  }
+  .card-3d:hover,
+  .card-3d:focus-within {
+    transform: none;
   }
 }
