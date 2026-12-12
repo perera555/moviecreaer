@@ -135,7 +135,7 @@ test("customer journey: register → verify → sign in → project → upload �
 });
 
 test("uploads are rejected without a session or from another origin", async ({ request }) => {
-  const anon = await request.post("/api/v1/assets?kind=IMAGE&filename=a.png&rightsConfirmed=1", { data: TINY_PNG, headers: { Origin: "http://localhost:3200" } });
+  const anon = await request.post("/api/v1/assets?kind=IMAGE&filename=a.png&rightsConfirmed=1", { data: TINY_PNG, headers: { Origin: `http://localhost:${process.env.E2E_PORT ?? 3417}` } });
   expect(anon.status()).toBe(401);
   const cross = await request.post("/api/v1/assets?kind=IMAGE&filename=a.png&rightsConfirmed=1", { data: TINY_PNG, headers: { Origin: "https://evil.example" } });
   expect(cross.status()).toBe(403);

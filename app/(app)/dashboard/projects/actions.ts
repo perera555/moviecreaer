@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSession, requestMeta } from "@/src/server/auth/current";
 import { createProject, deleteProject, duplicateProject, updateProject, type FieldErrors } from "@/src/server/projects/service";
+import { cancelJob, requestVideo } from "@/src/server/ai/jobs";
 
 export type ProjectFormState = { ok?: boolean; message?: string; errors?: FieldErrors };
 
@@ -71,6 +72,24 @@ export async function updateProjectAction(_prev: ProjectFormState, fd: FormData)
   if (!res.ok) return { errors: res.errors, message: res.errors.form ?? "Please fix the highlighted fields." };
   revalidatePath("/dashboard", "layout");
   return { ok: true, message: "Saved." };
+}
+
+export type GenerateState = { ok?: boolean; message?: string };
+
+export async function generateVideoAction(_s: GenerateState, fd: FormData): Promise<GenerateState> {
+  const uid = await ownerId();
+  const projectId = str(fd, "projectId");
+  if (fd.get("confirmCost") !== "on") return { message: "Please confirm the cost first." };
+  const res = await requestVideo(uid, projectId, str(fd, "modelId"), await requestMeta());
+  if (!res.ok) return { message: res.error };
+  revalidatePath(`/dashboard/projects/${projectId}`);
+  return { ok: true, message: "Your video is queued. This page updates by itself while it's being made." };
+}
+
+export async function cancelJobAction(fd: FormData): Promise<void> {
+  const uid = await ownerId();
+  await cancelJob(uid, str(fd, "jobId"), await requestMeta());
+  revalidatePath(`/dashboard/projects/${str(fd, "projectId")}`);
 }
 
 export async function duplicateProjectAction(fd: FormData): Promise<void> {

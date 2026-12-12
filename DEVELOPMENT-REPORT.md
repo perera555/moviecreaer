@@ -10,14 +10,113 @@ as complete until it has been implemented **and** tested.
 | 0 | Project inspection and planning | ✅ Done (this document + `ARCHITECTURE.md`) |
 | 1 | Architecture and foundation | ✅ Done and tested (see below and `TESTING-REPORT.md`) |
 | 2 | Customer dashboard (projects, media library, settings) | ✅ Done and tested |
-| 3 | Backend APIs & full Super Admin Panel | 🚧 In progress: schema + migration (AI providers/models, account suspension) and server services (customers, providers, settings, metrics, admin guard) written; **admin UI pages, REST endpoints and tests not done yet** |
-| 4–14 | Re-ordered so AI video generation comes next (Phase 4). See `ARCHITECTURE.md` §8 | ⬜ Not started |
+| 3 | Super Admin essentials + admin APIs | ✅ Done and tested (see below) |
+| 4 | AI video generation (Runway) | ✅ Built and tested. **Live check pending:** the owner adds the Runway key and runs "Test connection" |
+| 5 | AI Creative Director (Claude) + photo → multi-scene movie | ✅ Built and tested. **Live check pending:** the owner adds the Anthropic key |
+| 6–14 | See `ARCHITECTURE.md` §8 | ⬜ Not started. Phase 7 voice provider recommendation: `VOICE-PROVIDER-RECOMMENDATION.md` |
+
+## Phases 4 + 5 deliverables (2026-12-12): Runway + Claude, photo → AI movie
+
+The owner chose **Runway Developer API** (video) and **Claude / Anthropic API** (writing). Both adapters were written
+against the official docs (API reference, input limits, pricing and terms, checked 2026-12-12). See
+`AI-PROVIDER-INTEGRATION.md`.
+
+- **Runway adapter** (`src/server/ai/adapters/runway.ts`)
+  - **Kling 4:** customer photos become *character/object references*, so the model creates **new scenes** featuring the person, product or place (e.g. "me walking on a tropical beach"). It does not animate the still photo.
+  - **Gen-4.5:** the photo is the *first frame* and is brought to life (hotel and product shots, logo end card).
+  - Photos up to 5 MB encoded are sent as data URIs; larger ones use Runway's ephemeral upload.
+  - Unknown models, screen shapes or modes are **refused, never guessed**.
+  - Results are downloaded immediately, because Runway URLs expire in 24–48 h.
+  - "Powered by Runway" attribution is shown, as Runway's terms require.
+- **Claude adapter** (`src/server/ai/adapters/anthropic.ts`)
+  - Uses the official `@anthropic-ai/sdk` with model `claude-opus-5-5`.
+  - Photos are sent as images (vision). Structured JSON output is re-validated with zod.
+  - Server-side refusal fallback is on.
+- **Provider-agnostic design:** `VideoAdapter` and `LlmAdapter` registries. Add Google Veo or others as new adapter files. The admin picks providers and models in Admin → AI providers.
+- **Keys:** entered only in Admin → AI providers and stored encrypted. **Test connection** makes a free real call (Runway credit balance, Anthropic model list). Success sets the provider ACTIVE; failure sets TESTING.
+- **Quick setup:** one-click Runway and Claude records, pre-filled from the docs. They start not approved and not active.
+- **AI Creative Director** (`src/server/ai/director.ts`)
+  - Studies the photos, shows the customer "What the AI saw in your photos", and plans 1–12 scenes.
+  - Each scene has a prompt that repeats the subject's look, the photos it uses, a mode (REFERENCE / FIRST_FRAME / NONE), a length and narration.
+  - The AI's output is validated: unknown photo numbers are dropped, lengths are clamped to the model, and the mode is downgraded when the model can't use references.
+- **Scenes** (`Scene` table)
+  - The customer can edit, add, delete and reorder scenes.
+  - Only their own, non-generated photos can be referenced.
+  - Each scene is generated as its **own clip** and can be **re-made** on its own.
+  - Original photos stay in the media library.
+- **Cost approval:** planning and generating both show the credit cost (the whole movie, or one scene) and require a ticked confirmation. The server re-checks the limits.
+- **Watch your movie:** plays the finished scene clips in order.
+  - **Not yet:** one combined file with voice and music. That needs Phase 7 (voice), Phase 8 (rendering with ffmpeg, not installed yet) and Phase 10 (timeline editor).
+- **Honest limitations shown to customers:** the provider does not guarantee the person's likeness in every scene.
+- **Tests:** `tests/phase5.integration.test.ts` (12 tests).
+  - Covers the Runway request shapes, the live connection-test rules, the Creative Director with a stand-in writing AI (no paid calls), scene ownership, the total quote, scene-by-scene generation with photo references, re-making one scene, and the database guards.
+  - Phase 4 tests were updated for the new adapter contract.
+- **E2E fix:** another local app was using port 3200, so the browser tests now run on port 3417 and never reuse a running server.
 
 **Owner-requested UX update (2026-12-11):** one-screen Create (what you're making → your idea → your photos/logo,
 other settings pre-filled under "More options"), files linked to projects, project page with "Your idea", your files
 and a "Generate my video" button (disabled until a real AI video provider is connected), show/hide password,
 "Remember me" (30-day sign-in; only the email is remembered on the device), and a repeat sign-up of an unverified
 email now re-sends a working verification link.
+
+## Phase 4 deliverables (2026-12-12): generation pipeline
+
+- **Generation jobs** (`GenerationJob`): queued → running → succeeded / failed / cancelled, with progress, attempts and the error text.
+  - Each job keeps a snapshot of the provider and model, so its history survives registry changes.
+  - Database CHECKs guard progress (0–100), duration (> 0) and cost (≥ 0).
+- **Adapter contract** (`src/server/ai/adapters.ts`): `testConnection`, `submit` and `poll`.
+  - The decrypted key is passed per call on the server only.
+  - **No adapter is installed yet.** The first one is built once the owner chooses a provider.
+  - Nothing is simulated: with no adapter, the project page says no AI video service is connected.
+- **Worker** (`npm run worker`):
+  - Jobs are leased with `FOR UPDATE SKIP LOCKED`, so several workers are safe.
+  - Up to 3 attempts per job.
+  - The provider's output is streamed into storage with a 200 MB cap and its real type is checked.
+  - The result is saved as the customer's video (`generated = true`) on the project.
+- **Spending protection** (Admin → Settings → AI generation):
+  - Customer generation is **off by default** until payments exist (Phase 9).
+  - There is a per-customer daily limit (default 3).
+  - Staff can always run test generations.
+- **Project page:**
+  - "Generate my video" picks an available model and shows the length and credit cost; the customer must confirm before anything starts.
+  - "Your videos" shows live progress (auto-refresh), cancel, errors, a player and a download link.
+- **Tests:** 11 integration tests using a stand-in adapter registered only inside the test process. They cover:
+  - submit → poll → store
+  - failures and the daily limit
+  - cancelling, and a provider disabled mid-job
+  - owner-only requests and the database guards
+
+(The Runway and Claude adapters were added the same day; see the Phases 4 + 5 section above.)
+
+## Phase 3 deliverables (2026-12-12)
+
+- **Admin shell:** every `/admin/*` page sits behind password (plus 2FA if on), then the PIN. The sidebar shows only the sections the staff role allows, and every page re-checks its permission on the server.
+- **Overview:** real counts for customers, activity, projects per studio, storage, failed sign-ins and database health. Revenue, subscriptions, jobs and provider costs show "Not available yet" and are never invented.
+- **Customers:** search and filter, 25 per page. The detail page offers:
+  - editing of name, company and country only (email, password and 2FA stay with the customer)
+  - suspend with a required reason, which signs the account out everywhere, and reactivate
+  - staff role grant and revoke
+  - viewing a customer's projects, which writes an audit entry each time
+- **Safety rules:**
+  - You can't suspend yourself or the last Super Admin.
+  - The Customer role, your own Super Admin role and the last Super Admin role can't be removed.
+  - A role can't be granted to an unverified email.
+  - Revoking a role re-locks that user's admin panel.
+- **AI providers:** a registry with commercial-use status, terms, pricing and data-retention notes, and a verification date.
+  - API keys are encrypted and write-only (only the last 4 characters are shown).
+  - Approval requires commercial use = Allowed, a terms URL and a verification date. A database CHECK backs this up.
+  - "Active" is reserved for providers whose adapter passed a real test.
+  - Models can't be approved before their provider.
+  - The connection test reports honestly that no adapter exists yet.
+- **Settings:**
+  - Platform name and support email.
+  - The legal company name, which stays "to be confirmed" and is never invented.
+  - Supported currencies (LKR, AUD, NZD, GBP, USD, EUR) and the default currency.
+  - Registrations on/off and maintenance mode, both enforced: registration is blocked, and customers see the maintenance page while staff keep access.
+- **Audit log:** filter by action prefix, actor and date range, 50 per page. Entries are read-only.
+- **Staff & roles:** the staff list with 2FA status, plus each role's permissions.
+- **Admin API (read-only):** `/api/v1/admin/metrics`, `/customers` and `/audit-logs`. See `API-DOCUMENTATION.md`.
+- **Docs:** `API-DOCUMENTATION.md` and `AI-PROVIDER-INTEGRATION.md`.
 
 ## Phase 2 deliverables (2026-12-11)
 

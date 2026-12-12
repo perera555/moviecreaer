@@ -10,10 +10,21 @@ import { listAssets } from "@/src/server/assets/service";
 import { STYLE_LABELS } from "@/src/server/projects/styles";
 import { UploadForm } from "../../media/upload-form";
 import { ProjectForm } from "../project-form";
-import { deleteProjectAction, duplicateProjectAction } from "../actions";
+import { cancelJobAction, deleteProjectAction, duplicateProjectAction } from "../actions";
+import { generationAvailability, listProjectJobs } from "@/src/server/ai/jobs";
+import { GeneratePanel, JobAutoRefresh } from "./generate-panel";
 import { ConfirmDelete } from "./confirm-delete";
+import { directorAvailability, listScenes } from "@/src/server/ai/director";
+import { deleteSceneAction, moveSceneAction } from "./scene-actions";
+import { GenerateScenesForm, MoviePlayer, PlanButton, SceneEditor } from "./scenes-ui";
 
 export const metadata: Metadata = { title: "Project" };
+
+const MODE_LABEL: Record<string, string> = {
+  REFERENCE: "puts your photo's subject into a new scene",
+  FIRST_FRAME: "starts from your photo and brings it to life",
+  NONE: "no photo",
+};
 
 const KIND_LABEL: Record<string, string> = {
   LOGO: "Logo",
@@ -36,7 +47,24 @@ async function ProjectDetail({
   const sp = await searchParams;
   const p = await getProject(user.id, id);
   if (!p) notFound();
-  const files = await listAssets(user.id, undefined, p.id);
+  const [allFiles, avail, allJobs, scenes, director] = await Promise.all([
+    listAssets(user.id, undefined, p.id),
+    generationAvailability(user.id, p.targetDurationSec),
+    listProjectJobs(user.id, p.id),
+    listScenes(user.id, p.id),
+    directorAvailability(user.id),
+  ]);
+  // Generated videos are shown with their scene (or under "Quick clips"), not with the customer's own uploads.
+  const files = allFiles.filter((f) => !f.generated);
+  const jobs = allJobs.filter((j) => !j.sceneId);
+  const photoOptions = files.filter((f) => f.mimeType.startsWith("image/")).map((f) => ({ id: f.id, name: f.originalName, kind: KIND_LABEL[f.kind] ?? f.kind }));
+  const sceneBusy = scenes.some((s) => s.jobs[0] && (s.jobs[0].status === "QUEUED" || s.jobs[0].status === "RUNNING"));
+  const missing = scenes.filter((s) => !s.jobs.some((j) => j.status === "SUCCEEDED" || j.status === "QUEUED" || j.status === "RUNNING"));
+  const readyClips = scenes.flatMap((s) => {
+    const done = s.jobs.find((j) => j.status === "SUCCEEDED" && j.resultAsset && !j.resultAsset.deletedAt);
+    return done?.resultAsset ? [{ id: done.resultAsset.id, title: s.title }] : [];
+  });
+  const poweredByRunway = allJobs.some((j) => j.providerKey === "runway") || (avail.ok && avail.models.some((m) => m.provider.toLowerCase().includes("runway")));
   const failed = typeof sp.failed === "string" ? Number(sp.failed) || 0 : 0;
 
   return (
@@ -118,21 +146,226 @@ async function ProjectDetail({
         </details>
       </Card>
 
-      <Card className="card-3d mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="font-semibold">Make the video</h2>
-          <p className="mt-1 text-sm text-muted">
-            Not available yet: no AI video service is connected. When it is, this button will turn your idea and files into a
-            video. Your project is saved, so you can come back any time.
-          </p>
-        </div>
-        <Button type="button" disabled aria-describedby="gen-note" className="h-11 shrink-0 px-6 text-base">
-          🎬 Generate my video
-        </Button>
+      <Card className="card-3d mt-6">
+        <h2 className="font-semibold">1. Plan your movie</h2>
+        <p className="mt-1 mb-4 text-sm text-muted">
+          The AI Creative Director studies your photos and idea, then splits the movie into scenes. Each scene becomes a newly generated AI video that features the
+          person, product or place in your photos — not a slideshow.
+        </p>
+        {director.ok ? (
+          <PlanButton projectId={p.id} credits={director.credits} model={director.model} hasScenes={scenes.length > 0} />
+        ) : (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted">{director.reason}</p>
+            <Button type="button" disabled className="h-11 shrink-0 px-6 text-base">
+              ✨ Plan my movie with AI
+            </Button>
+          </div>
+        )}
+        {p.photoAnalysis && (
+          <div className="mt-4 rounded-lg bg-surface-2 p-3 text-sm">
+            <p className="font-medium">What the AI saw in your photos</p>
+            <p className="mt-1 whitespace-pre-wrap text-muted">{p.photoAnalysis}</p>
+          </div>
+        )}
       </Card>
-      <p id="gen-note" className="mt-2 text-xs text-muted">
-        Coming soon. Video generation needs an approved AI video provider with commercial-use rights, and it will show the credit cost before anything is generated.
-      </p>
+
+      {scenes.length > 0 && (
+        <Card className="mt-6">
+          <JobAutoRefresh active={sceneBusy} />
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold">2. Your scenes</h2>
+            <span className="text-xs text-muted">
+              {scenes.length} scenes · {scenes.reduce((t, s) => t + s.durationSec, 0)}s · {readyClips.length} ready
+            </span>
+          </div>
+          <ol className="mt-4 flex flex-col gap-4">
+            {scenes.map((s, i) => {
+              const latest = s.jobs[0];
+              const done = s.jobs.find((j) => j.status === "SUCCEEDED" && j.resultAsset && !j.resultAsset.deletedAt);
+              return (
+                <li key={s.id} className="rounded-xl border border-border p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="font-medium">
+                        {s.position}. {s.title}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {s.durationSec}s · {MODE_LABEL[s.imageMode] ?? s.imageMode}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 text-xs">
+                      <form action={moveSceneAction}>
+                        <input type="hidden" name="projectId" value={p.id} />
+                        <input type="hidden" name="sceneId" value={s.id} />
+                        <input type="hidden" name="dir" value="up" />
+                        <button type="submit" disabled={i === 0} className="rounded px-2 py-1 hover:bg-surface-2 disabled:opacity-30" aria-label={`Move scene ${s.position} up`}>
+                          ↑
+                        </button>
+                      </form>
+                      <form action={moveSceneAction}>
+                        <input type="hidden" name="projectId" value={p.id} />
+                        <input type="hidden" name="sceneId" value={s.id} />
+                        <input type="hidden" name="dir" value="down" />
+                        <button type="submit" disabled={i === scenes.length - 1} className="rounded px-2 py-1 hover:bg-surface-2 disabled:opacity-30" aria-label={`Move scene ${s.position} down`}>
+                          ↓
+                        </button>
+                      </form>
+                      <form action={deleteSceneAction}>
+                        <input type="hidden" name="projectId" value={p.id} />
+                        <input type="hidden" name="sceneId" value={s.id} />
+                        <button type="submit" className="rounded px-2 py-1 text-muted hover:text-danger" aria-label={`Delete scene ${s.position}`}>
+                          Delete
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-sm">{s.prompt}</p>
+                  {s.narration && <p className="mt-1 text-sm italic text-muted">“{s.narration}”</p>}
+                  {s.referenceAssetIds.length > 0 && (
+                    <div className="mt-2 flex gap-2">
+                      {s.referenceAssetIds.map((rid) =>
+                        files.some((f) => f.id === rid) ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- private owner-only file route
+                          <img key={rid} src={`/api/v1/assets/${rid}/file`} alt="Photo used in this scene" className="h-12 w-12 rounded-md border border-border object-cover" />
+                        ) : null,
+                      )}
+                    </div>
+                  )}
+                  {latest && (latest.status === "QUEUED" || latest.status === "RUNNING") && (
+                    <p className="mt-3 text-sm">{latest.status === "QUEUED" ? "⏳ Waiting to start" : `🎞️ Making this scene… ${latest.progress}%`}</p>
+                  )}
+                  {latest?.status === "FAILED" && <p className="mt-3 text-xs text-danger">❌ {latest.error}</p>}
+                  {done?.resultAsset && (
+                    <video controls preload="metadata" className="mt-3 w-full rounded-lg border border-border bg-black" src={`/api/v1/assets/${done.resultAsset.id}/file`} />
+                  )}
+                  <details className="mt-3">
+                    <summary className="cursor-pointer text-sm font-medium text-brand">Change this scene</summary>
+                    <div className="mt-3 flex flex-col gap-6">
+                      <SceneEditor projectId={p.id} scene={s} photos={photoOptions} />
+                      {avail.ok && (
+                        <GenerateScenesForm
+                          projectId={p.id}
+                          models={avail.models}
+                          durations={[s.durationSec]}
+                          sceneId={s.id}
+                          remainingToday={avail.remainingToday}
+                          label={done ? "🔁 Make this scene again" : "🎬 Make this scene"}
+                        />
+                      )}
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
+          </ol>
+          <details className="mt-4">
+            <summary className="cursor-pointer text-sm font-medium text-brand">+ Add a scene</summary>
+            <div className="mt-3">
+              <SceneEditor projectId={p.id} photos={photoOptions} />
+            </div>
+          </details>
+        </Card>
+      )}
+
+      {scenes.length > 0 && (
+        <Card className="card-3d mt-6">
+          <h2 className="font-semibold">3. Make the videos</h2>
+          <p className="mt-1 mb-4 text-sm text-muted">Each scene is made as its own AI clip, so you can change or re-make any scene later. You&apos;ll see the cost before anything starts.</p>
+          {avail.ok ? (
+            missing.length > 0 ? (
+              <GenerateScenesForm
+                projectId={p.id}
+                models={avail.models}
+                durations={missing.map((s) => s.durationSec)}
+                remainingToday={avail.remainingToday}
+                label={readyClips.length ? `🎬 Make the remaining ${missing.length} scenes` : "🎬 Generate my movie"}
+              />
+            ) : (
+              <p className="text-sm text-muted">Every scene has a video. Use “Change this scene” to re-make one.</p>
+            )
+          ) : (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-muted">{avail.reason}</p>
+              <Button type="button" disabled className="h-11 shrink-0 px-6 text-base">
+                🎬 Generate my movie
+              </Button>
+            </div>
+          )}
+          {poweredByRunway && <p className="mt-4 text-xs text-muted">Video generation powered by <a href="https://runwayml.com" className="underline" target="_blank" rel="noreferrer">Runway</a>.</p>}
+        </Card>
+      )}
+
+      {readyClips.length > 0 && (
+        <Card className="mt-6">
+          <h2 className="font-semibold">4. Watch your movie</h2>
+          <p className="mt-1 mb-4 text-sm text-muted">
+            Plays your finished scenes in order. Joining them into one movie file with music and voice-over comes with the video editor and export (Phases 7, 8 and 10).
+          </p>
+          <MoviePlayer clips={readyClips} />
+        </Card>
+      )}
+
+      <details className="mt-6">
+        <summary className="cursor-pointer text-sm font-medium">Or make one quick clip from the whole idea</summary>
+        <Card className="mt-3">
+          <p className="mb-4 text-sm text-muted">One short clip using your idea and photos, without planning scenes.</p>
+          {avail.ok ? (
+            <GeneratePanel projectId={p.id} models={avail.models} durationSec={p.targetDurationSec} remainingToday={avail.remainingToday} />
+          ) : (
+            <p className="text-sm text-muted">{avail.reason}</p>
+          )}
+        </Card>
+      </details>
+
+      {jobs.length > 0 && (
+        <Card className="mt-6">
+          <JobAutoRefresh active={jobs.some((j) => j.status === "QUEUED" || j.status === "RUNNING")} />
+          <h2 className="font-semibold">Quick clips</h2>
+          <ul className="mt-4 flex flex-col gap-4">
+            {jobs.map((j) => (
+              <li key={j.id} className="rounded-xl border border-border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="font-medium">
+                    {j.status === "QUEUED" && "⏳ Waiting to start"}
+                    {j.status === "RUNNING" && `🎞️ Making your video… ${j.progress}%`}
+                    {j.status === "SUCCEEDED" && "✅ Ready"}
+                    {j.status === "FAILED" && "❌ Failed"}
+                    {j.status === "CANCELLED" && "Cancelled"}
+                  </span>
+                  <span className="text-xs text-muted">
+                    {j.durationSec}s · {j.aspectRatio} · {j.createdAt.toISOString().replace("T", " ").slice(0, 16)} UTC
+                    {j.creditCost != null && ` · ${j.creditCost} credits`}
+                  </span>
+                </div>
+                {(j.status === "QUEUED" || j.status === "RUNNING") && (
+                  <div className="mt-3 flex items-center gap-3">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={j.progress} aria-valuemin={0} aria-valuemax={100} aria-label="Progress">
+                      <div className="h-full bg-brand transition-all" style={{ width: `${Math.max(3, j.progress)}%` }} />
+                    </div>
+                    <form action={cancelJobAction}>
+                      <input type="hidden" name="jobId" value={j.id} />
+                      <input type="hidden" name="projectId" value={p.id} />
+                      <button type="submit" className="text-xs text-muted hover:text-danger">
+                        Cancel
+                      </button>
+                    </form>
+                  </div>
+                )}
+                {j.status === "FAILED" && j.error && <p className="mt-2 text-xs text-danger">{j.error}</p>}
+                {j.status === "SUCCEEDED" && j.resultAsset && !j.resultAsset.deletedAt && (
+                  <div className="mt-3 flex flex-col gap-2">
+                    <video controls preload="metadata" className="w-full rounded-lg border border-border bg-black" src={`/api/v1/assets/${j.resultAsset.id}/file`} />
+                    <a href={`/api/v1/assets/${j.resultAsset.id}/file?download=1`} className="self-start text-sm text-brand underline">
+                      Download video
+                    </a>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <details className="mt-6">
         <summary className="cursor-pointer text-sm font-medium">Edit project details</summary>

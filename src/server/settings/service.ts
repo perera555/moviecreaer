@@ -19,6 +19,10 @@ export const settingsSchema = z.object({
   allowRegistrations: z.boolean(),
   maintenanceMode: z.boolean(),
   maintenanceMessage: z.string().trim().max(500),
+  // AI generation spends real money with providers. Until payments & credits exist (Phase 9),
+  // customer generation is off by default; staff can always test.
+  customerGenerationEnabled: z.boolean(),
+  dailyGenerationLimit: z.coerce.number().int().min(0).max(1000),
 });
 
 export type PlatformSettings = z.infer<typeof settingsSchema>;
@@ -33,6 +37,8 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   allowRegistrations: true,
   maintenanceMode: false,
   maintenanceMessage: "CINEFORGE AI is undergoing scheduled maintenance. Please check back soon.",
+  customerGenerationEnabled: false,
+  dailyGenerationLimit: 3,
 };
 
 const KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof PlatformSettings)[];

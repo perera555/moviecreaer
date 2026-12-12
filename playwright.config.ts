@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { defineConfig } from "@playwright/test";
 
-const PORT = Number(process.env.E2E_PORT ?? 3200);
+const PORT = Number(process.env.E2E_PORT ?? 3417);
 
 /**
  * Browser end-to-end tests against a production build (`next build && next start`).
@@ -11,7 +11,8 @@ const PORT = Number(process.env.E2E_PORT ?? 3200);
  */
 export default defineConfig({
   testDir: "e2e",
-  timeout: 60_000,
+  // Generous: the full journeys run many steps against a production server on modest hardware.
+  timeout: 180_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: 1,
@@ -25,7 +26,8 @@ export default defineConfig({
   webServer: {
     command: `npx next start -p ${PORT}`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: true,
+    // Never reuse: another app on this port would be tested by mistake.
+    reuseExistingServer: false,
     timeout: 120_000,
     // Local-only allowances so the production build can run against dev email/storage.
     env: { ALLOW_DEV_OUTBOX: "1", ALLOW_LOCAL_STORAGE: "1" },

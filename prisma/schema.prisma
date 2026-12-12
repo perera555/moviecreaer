@@ -52,6 +52,7 @@ model User {
   legalAcceptances LegalAcceptance[]
   projects         Project[]
   assets           UploadedAsset[]
+  generationJobs   GenerationJob[]
 
   @@index([status])
   @@index([createdAt])
@@ -255,6 +256,10 @@ model Project {
   status              ProjectStatus @default(DRAFT)
   duplicatedFromId    String?
   assets              UploadedAsset[]
+  jobs                GenerationJob[]
+  scenes              Scene[]
+  // Creative Director's notes about the customer's photos (what it saw), shown to the customer.
+  photoAnalysis       String?       @db.VarChar(4000)
   deletedAt           DateTime? // soft delete; purged by a retention job later
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
@@ -292,8 +297,10 @@ model UploadedAsset {
   rightsConfirmedAt  DateTime
   containsRealPerson Boolean   @default(false)
   subjectName        String?   @db.VarChar(120) // the person depicted, when containsRealPerson
+  generated          Boolean   @default(false) // produced by an AI generation job, not uploaded
   deletedAt          DateTime?
   createdAt          DateTime  @default(now())
+  producedBy         GenerationJob[] @relation("JobResult")
 
   @@index([ownerId, deletedAt, createdAt])
   @@index([ownerId, kind])
@@ -373,10 +380,84 @@ model AIModel {
   approved       Boolean    @default(false)
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
+  jobs           GenerationJob[]
 
   @@unique([providerId, key])
 }
 
+// ───────────────────────────── AI generation jobs (Phase 4) ─────────────────────────────
+// One request to an AI provider. Jobs are queued, run by the worker through a verified adapter,
+// and keep a snapshot of the provider/model used so history survives registry changes.
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+model GenerationJob {
+  id             String         @id @default(cuid())
+  ownerId        String
+  owner          User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  projectId      String
+  project        Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  modelId        String?
+  model          AIModel?       @relation(fields: [modelId], references: [id], onDelete: SetNull)
+  providerKey    String         @db.VarChar(40) // snapshot
+  modelKey       String         @db.VarChar(80) // snapshot
+  kind           String         @db.VarChar(20) // VIDEO for now
+  prompt         String         @db.VarChar(4000)
+  inputAssetIds  String[]
+  aspectRatio    String         @db.VarChar(5)
+  durationSec    Int
+  creditCost     Int? // credits quoted to the customer before starting
+  status         JobStatus      @default(QUEUED)
+  progress       Int            @default(0) // 0–100
+  providerJobId  String?        @db.VarChar(200)
+  error          String?        @db.VarChar(1000)
+  attempts       Int            @default(0)
+  resultAssetId  String?
+  resultAsset    UploadedAsset? @relation("JobResult", fields: [resultAssetId], references: [id], onDelete: SetNull)
+  // Scene this clip belongs to (scene-by-scene movies). Null for a single whole-idea clip.
+  sceneId        String?
+  scene          Scene?         @relation(fields: [sceneId], references: [id], onDelete: SetNull)
+  // How the reference photos are used: REFERENCE = new scene featuring the subject; FIRST_FRAME = bring this photo to life.
+  imageMode      String         @default("REFERENCE") @db.VarChar(20)
+  lockedUntil    DateTime? // worker lease, so two workers never run the same job
+  createdAt      DateTime       @default(now())
+  startedAt      DateTime?
+  finishedAt     DateTime?
+
+  @@index([status, createdAt])
+  @@index([ownerId, createdAt])
+  @@index([projectId, createdAt])
+  @@index([sceneId, createdAt])
+}
+
+// ───────────────────────────── Scenes (Creative Director, Phase 5) ─────────────────────────────
+
+// One planned shot of a movie. Written by the AI Creative Director, editable by the customer.
+// Each scene is generated (and re-generated) independently; the newest successful clip is the scene's video.
+model Scene {
+  id                String          @id @default(cuid())
+  projectId         String
+  project           Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  position          Int // 1-based order in the movie
+  title             String          @db.VarChar(120)
+  prompt            String          @db.VarChar(2000) // what the video model is asked to generate
+  narration         String?         @db.VarChar(1000) // optional voice-over / subtitle line (Phase 7)
+  referenceAssetIds String[] // customer photos used as visual references for this scene
+  imageMode         String          @default("REFERENCE") @db.VarChar(20) // REFERENCE | FIRST_FRAME | NONE
+  durationSec       Int
+  plannedBy         String          @db.VarChar(80) // e.g. "anthropic/claude-opus-5-5" or "customer"
+  jobs              GenerationJob[]
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([projectId, position])
+}
 // ───────────────────────────── Consent & legal ─────────────────────────────
 
 enum ConsentType {

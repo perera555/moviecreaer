@@ -5,19 +5,22 @@ import { ThemeToggle } from "@/src/components/theme-toggle";
 import { requireUser } from "@/src/server/auth/current";
 import { hasPermission } from "@/src/server/rbac/permissions";
 import { logoutAction } from "@/app/(auth)/actions";
+import { MaintenanceGate } from "./maintenance-gate";
 
+// Phase numbers follow the re-ordered roadmap in ARCHITECTURE.md §8.
 const nav: { href: string; label: string; phase?: number }[] = [
+  { href: "/dashboard/projects/new", label: "+ Create" },
   { href: "/dashboard", label: "Overview" },
   { href: "/dashboard/projects", label: "My projects" },
   { href: "/dashboard/projects?studio=LIVE_ACTION", label: "My movies" },
   { href: "/dashboard/projects?studio=ANIMATION", label: "My animations" },
   { href: "/dashboard/projects?studio=ADVERTISING", label: "My advertisements" },
   { href: "/dashboard/media", label: "Media library" },
-  { href: "#", label: "Characters", phase: 5 },
+  { href: "#", label: "Characters", phase: 6 },
   { href: "#", label: "Voice & music", phase: 7 },
-  { href: "#", label: "Video editor", phase: 8 },
-  { href: "#", label: "Social media", phase: 10 },
-  { href: "#", label: "Credits & billing", phase: 11 },
+  { href: "#", label: "Credits & billing", phase: 9 },
+  { href: "#", label: "Video editor", phase: 10 },
+  { href: "#", label: "Social media", phase: 11 },
   { href: "#", label: "Licences & legal", phase: 12 },
   { href: "/dashboard/settings", label: "Account settings" },
   { href: "/dashboard/security", label: "Security" },
@@ -77,7 +80,11 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
             ))}
           </ul>
         </nav>
-        <main className="flex-1 p-4 sm:p-8">{children}</main>
+        <main className="min-w-0 flex-1 p-4 sm:p-8">
+          <Suspense fallback={<Skeleton className="h-96" />}>
+            <MaintenanceGate>{children}</MaintenanceGate>
+          </Suspense>
+        </main>
       </div>
     </div>
   );

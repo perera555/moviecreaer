@@ -4,6 +4,7 @@ import { env } from "../env";
 import { decrypt, encrypt, randomToken, sha256 } from "../crypto";
 import { writeAudit, type RequestMeta } from "../audit";
 import { sendEmail } from "../mail";
+import { getSettings } from "../settings/service";
 import { dummyPasswordHash, hashPassword, passwordSchema, verifyPassword } from "./password";
 import { newRecoveryCodes, newTotpSecret, normaliseRecoveryCode, totpUri, verifyTotp } from "./totp";
 
@@ -111,6 +112,12 @@ export async function registerCustomer(input: unknown, meta: RequestMeta): Promi
     return { ok: false, errors };
   }
   const { name, email, password } = parsed.data;
+
+  // Admin switch (Settings → Access). Checked after validation so the form still shows field errors.
+  const settings = await getSettings();
+  if (!settings.allowRegistrations || settings.maintenanceMode) {
+    return { ok: false, errors: { form: settings.maintenanceMode ? settings.maintenanceMessage : "New registrations are paused. Please try again later." } };
+  }
 
   const existing = await db.user.findUnique({ where: { email } });
   if (existing) {

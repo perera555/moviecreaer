@@ -51,7 +51,7 @@ export async function registerAction(_prev: FormState, fd: FormData): Promise<Fo
     { name: values.name, email: values.email, password: str(fd, "password"), acceptTerms: fd.get("acceptTerms") === "on" },
     meta,
   );
-  if (!res.ok) return { errors: res.errors, values };
+  if (!res.ok) return { errors: res.errors, values, ...(res.errors.form ? { message: res.errors.form } : {}) };
   return { ok: true, message: "Check your inbox. We sent a link to verify your email address." };
 }
 

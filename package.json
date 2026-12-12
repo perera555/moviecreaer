@@ -20,9 +20,11 @@
     "db:local:init": "node scripts/local-postgres.mjs init",
     "db:local:start": "node scripts/local-postgres.mjs start",
     "db:local:stop": "node scripts/local-postgres.mjs stop",
-    "db:local:status": "node scripts/local-postgres.mjs status"
+    "db:local:status": "node scripts/local-postgres.mjs status",
+    "worker": "tsx --conditions=react-server src/server/ai/worker.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",

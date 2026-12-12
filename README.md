@@ -67,6 +67,7 @@ npm run dev                      # http://localhost:3000
 | `npm run test:e2e` | Playwright browser tests in Microsoft Edge (run `npm run build` first) |
 | `npm run db:new-migration -- <name>` | Generate a migration by diffing the live DB against the schema |
 | `npm run db:local:init` / `start` / `stop` / `status` | Private project PostgreSQL cluster (port 5434) |
+| `npm run worker` | Generation worker: runs queued AI video jobs (keep it running next to the web server) |
 | `npm run db:migrate` | Apply migrations (`prisma migrate deploy`) |
 | `npm run db:seed` | Sync roles/permissions and create the first Super Admin |
 
@@ -74,4 +75,5 @@ npm run dev                      # http://localhost:3000
 
 [ARCHITECTURE.md](ARCHITECTURE.md) · [DEVELOPMENT-REPORT.md](DEVELOPMENT-REPORT.md) ·
 [DATABASE-DESIGN.md](DATABASE-DESIGN.md) · [SECURITY.md](SECURITY.md) ·
-[ENVIRONMENT-VARIABLES.md](ENVIRONMENT-VARIABLES.md) · [TESTING-REPORT.md](TESTING-REPORT.md)
+[ENVIRONMENT-VARIABLES.md](ENVIRONMENT-VARIABLES.md) · [TESTING-REPORT.md](TESTING-REPORT.md) ·
+[API-DOCUMENTATION.md](API-DOCUMENTATION.md) · [AI-PROVIDER-INTEGRATION.md](AI-PROVIDER-INTEGRATION.md)

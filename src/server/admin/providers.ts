@@ -1,13 +1,15 @@
 import { z } from "zod";
 import { db } from "../db";
 import { env } from "../env";
-import { encrypt } from "../crypto";
+import { decrypt, encrypt } from "../crypto";
+import { getVideoAdapter } from "../ai/adapters";
+import { getLlmAdapter } from "../ai/llm";
 import { writeAudit, type RequestMeta } from "../audit";
 import { VISUAL_STYLES, ASPECT_RATIOS } from "../projects/styles";
 
 /**
  * AI provider & model registry. This is a governance record, not an integration: registering a
- * provider does not make it usable. Status becomes ACTIVE only when a verified adapter exists (Phase 6).
+ * provider does not make it usable. Status becomes ACTIVE only when its adapter passes a live connection test.
  * API keys are encrypted at rest and are write-only from the admin UI (never read back).
  */
 
@@ -90,7 +92,7 @@ export async function createProvider(actorId: string, input: unknown, meta: Requ
   const parsed = providerSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, errors: errs(parsed.error) };
   const { verified, ...data } = parsed.data;
-  if (data.status === "ACTIVE") return { ok: false as const, errors: { status: "A provider can only become ACTIVE after its adapter passes a real test (Phase 6)" } };
+  if (data.status === "ACTIVE") return { ok: false as const, errors: { status: "A provider becomes ACTIVE only by passing “Test connection” against the real API" } };
   if (await db.aIProvider.findUnique({ where: { key: data.key } })) return { ok: false as const, errors: { key: "That key is already used" } };
   const p = await db.aIProvider.create({ data: { ...data, lastVerifiedAt: verified ? new Date() : null } });
   await writeAudit({ ...meta, actorId, action: "provider.created", targetType: "AIProvider", targetId: p.id, metadata: { key: p.key } });
@@ -103,9 +105,9 @@ export async function updateProvider(actorId: string, id: string, input: unknown
   const parsed = providerSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, errors: errs(parsed.error) };
   const { verified, ...data } = parsed.data;
-  // ACTIVE is reserved for verified adapters; no adapter framework exists until Phase 6.
+  // ACTIVE is set only by a successful live connection test.
   if (data.status === "ACTIVE" && existing.status !== "ACTIVE") {
-    return { ok: false as const, errors: { status: "A provider can only become ACTIVE after its adapter passes a real test (Phase 6)" } };
+    return { ok: false as const, errors: { status: "A provider becomes ACTIVE only by passing “Test connection” against the real API" } };
   }
   if (data.key !== existing.key && (await db.aIProvider.findUnique({ where: { key: data.key } }))) {
     return { ok: false as const, errors: { key: "That key is already used" } };
@@ -150,18 +152,39 @@ export async function setProviderApiKey(actorId: string, id: string, apiKey: str
   return { ok: true as const };
 }
 
+/** The adapter that can test this provider, if one is installed (video or writing AI). */
+export function adapterFor(p: { key: string; kind: string }) {
+  if (p.kind === "VIDEO") return getVideoAdapter(p.key);
+  if (p.kind === "LLM") return getLlmAdapter(p.key);
+  return null;
+}
+
 /**
- * Connection test. No adapters exist yet (Phase 6), so this honestly reports that instead of
- * pretending. It is recorded in the audit log either way.
+ * Connection test against the real provider API (a free call such as "list models" / "read balance";
+ * nothing is generated). Success makes the provider ACTIVE; failure moves it back to TESTING.
+ * Customers still can't use it until it is also approved for commercial use and has approved models.
  */
 export async function testProviderConnection(actorId: string, id: string, meta: RequestMeta) {
-  const p = await db.aIProvider.findUnique({ where: { id }, select: { key: true, apiKeyEnc: true } });
+  const p = await db.aIProvider.findUnique({ where: { id }, select: { key: true, kind: true, apiKeyEnc: true, status: true } });
   if (!p) return { ok: false as const, message: "Provider not found" };
-  const message = !p.apiKeyEnc
-    ? "No API key stored. Add a key first."
-    : `No adapter is implemented for "${p.key}" yet. Connection tests become available when the provider adapter is built (Phase 6). Nothing was sent to the provider.`;
-  await writeAudit({ ...meta, actorId, action: "provider.connection_test", targetType: "AIProvider", targetId: id, metadata: { result: "no_adapter" } });
-  return { ok: false as const, message };
+  if (!p.apiKeyEnc) return { ok: false as const, message: "No API key stored. Add a key first." };
+  const adapter = adapterFor(p);
+  if (!adapter) {
+    await writeAudit({ ...meta, actorId, action: "provider.connection_test", targetType: "AIProvider", targetId: id, metadata: { result: "no_adapter" } });
+    return { ok: false as const, message: `No adapter is installed for "${p.key}" (${p.kind}). Installed: video → runway; writing → anthropic. Nothing was sent.` };
+  }
+  const r = await adapter.testConnection(decrypt(p.apiKeyEnc, env().ENCRYPTION_KEY));
+  if (r.ok) {
+    if (p.status !== "DISABLED") await db.aIProvider.update({ where: { id }, data: { status: "ACTIVE" } });
+  } else if (p.status === "ACTIVE") {
+    await db.aIProvider.update({ where: { id }, data: { status: "TESTING" } });
+  }
+  await writeAudit({ ...meta, actorId, action: "provider.connection_test", targetType: "AIProvider", targetId: id, metadata: { result: r.ok ? "ok" : "failed" } });
+  if (!r.ok) return { ok: false as const, message: r.error };
+  return {
+    ok: true as const,
+    message: p.status === "DISABLED" ? `${r.detail} (Provider is DISABLED, so it stays off.)` : `${r.detail} Status is now ACTIVE.`,
+  };
 }
 
 export async function deleteProvider(actorId: string, id: string, meta: RequestMeta) {

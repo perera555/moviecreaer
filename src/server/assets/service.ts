@@ -59,22 +59,54 @@ export async function storeUpload(
   declaredLength: number | null,
   req: RequestMeta,
 ) {
-  const category = KIND_CATEGORY[meta.kind];
-  const limit = MAX_BYTES[category];
   if (meta.projectId) {
     const project = await db.project.findFirst({ where: { id: meta.projectId, ownerId, deletedAt: null }, select: { id: true } });
     if (!project) throw new UploadError("Project not found.", 404);
   }
+  const stored = await streamToStorage(ownerId, meta.kind, body, declaredLength);
+  const asset = await db.uploadedAsset.create({
+    data: {
+      ownerId,
+      projectId: meta.projectId ?? null,
+      kind: meta.kind,
+      originalName: cleanName(meta.filename),
+      mimeType: stored.mime,
+      sizeBytes: stored.size,
+      sha256: stored.sha256,
+      storageDriver: stored.driver,
+      storageKey: stored.storageKey,
+      rightsConfirmedAt: new Date(),
+      containsRealPerson: meta.kind === "PERSON",
+      subjectName: meta.kind === "PERSON" ? (meta.subjectName ?? null) : null,
+    },
+  });
+
+  const consentBase = { userId: ownerId, granted: true, ipAddress: req.ipAddress ?? null, userAgent: req.userAgent ?? null };
+  await db.consentRecord.create({ data: { ...consentBase, type: "UPLOAD_RIGHTS", subject: { assetId: asset.id } } });
+  if (meta.kind === "PERSON") {
+    await db.consentRecord.create({
+      data: { ...consentBase, type: "LIKENESS", subject: { assetId: asset.id, subjectName: meta.subjectName ?? null } },
+    });
+  }
+  await writeAudit({ ...req, actorId: ownerId, action: "asset.uploaded", targetType: "UploadedAsset", targetId: asset.id, metadata: { kind: asset.kind, mime: asset.mimeType, size: stored.size } });
+  return asset;
+}
+
+/**
+ * Streams bytes to a temp file while enforcing the size cap and hashing, checks the real type from
+ * the first bytes against the expected kind, then commits to storage. Nothing is kept on failure.
+ */
+export async function streamToStorage(ownerId: string, kind: AssetKindKey, body: ReadableStream<Uint8Array>, declaredLength: number | null) {
+  const category = KIND_CATEGORY[kind];
+  const limit = MAX_BYTES[category];
   if (declaredLength !== null && declaredLength > limit) {
     throw new UploadError(`File too large. The limit for ${category} files is ${limit / 1024 / 1024} MB.`, 413);
   }
-
   const store = storage();
   const tempPath = path.join(await store.tempDir(), `${randomUUID()}.part`);
   const hash = createHash("sha256");
   const head: number[] = [];
   let size = 0;
-
   try {
     const out = createWriteStream(tempPath);
     const reader = body.getReader();
@@ -94,43 +126,14 @@ export async function storeUpload(
       await new Promise<void>((resolve, reject) => out.end((err?: Error | null) => (err ? reject(err) : resolve())));
     }
     if (size === 0) throw new UploadError("The file is empty.", 400);
-
     const detected = detectFileType(Uint8Array.from(head));
     if (!detected) throw new UploadError("Unsupported file format. Use PNG, JPEG, WebP, GIF, MP4, MOV, WebM, MP3, WAV, OGG or FLAC.", 415);
     if (detected.category !== category) {
-      throw new UploadError(`This file is ${detected.category}, but "${meta.kind.toLowerCase()}" expects ${category}.`, 415);
+      throw new UploadError(`This file is ${detected.category}, but "${kind.toLowerCase()}" expects ${category}.`, 415);
     }
-
-    const id = randomUUID();
-    const storageKey = `${ownerId}/${id}`;
+    const storageKey = `${ownerId}/${randomUUID()}`;
     await store.commit(tempPath, storageKey);
-
-    const asset = await db.uploadedAsset.create({
-      data: {
-        ownerId,
-        projectId: meta.projectId ?? null,
-        kind: meta.kind,
-        originalName: cleanName(meta.filename),
-        mimeType: detected.mime,
-        sizeBytes: size,
-        sha256: hash.digest("hex"),
-        storageDriver: store.name,
-        storageKey,
-        rightsConfirmedAt: new Date(),
-        containsRealPerson: meta.kind === "PERSON",
-        subjectName: meta.kind === "PERSON" ? (meta.subjectName ?? null) : null,
-      },
-    });
-
-    const consentBase = { userId: ownerId, granted: true, ipAddress: req.ipAddress ?? null, userAgent: req.userAgent ?? null };
-    await db.consentRecord.create({ data: { ...consentBase, type: "UPLOAD_RIGHTS", subject: { assetId: asset.id } } });
-    if (meta.kind === "PERSON") {
-      await db.consentRecord.create({
-        data: { ...consentBase, type: "LIKENESS", subject: { assetId: asset.id, subjectName: meta.subjectName ?? null } },
-      });
-    }
-    await writeAudit({ ...req, actorId: ownerId, action: "asset.uploaded", targetType: "UploadedAsset", targetId: asset.id, metadata: { kind: asset.kind, mime: asset.mimeType, size } });
-    return asset;
+    return { storageKey, size, sha256: hash.digest("hex"), mime: detected.mime, driver: store.name };
   } finally {
     await rm(tempPath, { force: true });
   }

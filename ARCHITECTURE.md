@@ -154,9 +154,9 @@ The 14 phases are unchanged in content; only the order moved, so the core custom
 |---|---|---|---|
 | 1 | Foundation (DB, auth, 2FA, RBAC, admin PIN) | ✅ | Secure accounts |
 | 2 | Customer dashboard + one-screen Create (idea + photos/logo) | ✅ | Describe an idea and attach pictures |
-| 3 | Super Admin essentials: **AI provider registry + encrypted keys**, customers, settings, audit | 🚧 | Admin can connect an AI service safely |
-| 4 | **AI video generation**: provider adapter, job queue, progress, **"Generate my video"** button, results player + download | ⬜ needs provider account | **First real video from the idea + photo** |
-| 5 | AI Creative Director: idea → script, scenes, storyboard to approve before generating | ⬜ needs LLM key | Better, multi-scene videos |
+| 3 | Super Admin essentials: **AI provider registry + encrypted keys**, customers, settings, audit | ✅ | Admin can connect an AI service safely |
+| 4 | **AI video generation**: provider adapter, job queue, progress, **"Generate my video"** button, results player + download | ✅ Runway adapter (Kling 4 photo-as-character, Gen-4.5 first frame); live test needs the owner's key | **First real video from the idea + photo** |
+| 5 | AI Creative Director: photos + idea → scene plan to approve/edit, scene-by-scene generation | ✅ Claude adapter; live test needs the owner's key | Better, multi-scene videos |
 | 6 | Studio specifics (Live-Action / Cartoon / Advertisement presets, logo end-cards) | ⬜ | Studio-quality results |
 | 7 | Audio: voice-over, music, sound effects | ⬜ needs provider | Videos with sound |
 | 8 | Rendering & export (join scenes, titles, formats for YouTube/Reels/TikTok) | ⬜ | Longer finished films |
