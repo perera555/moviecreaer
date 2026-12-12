@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Alert, Card, Skeleton } from "@/src/components/ui";
 import { requireAdmin } from "@/src/server/admin/guard";
 import { db } from "@/src/server/db";
-import { formatMoney, fromMinor, listPacks } from "@/src/server/billing/credits";
+import { creditStats, formatMoney, fromMinor, listPacks } from "@/src/server/billing/credits";
 import { activePaymentGateway, listOrders } from "@/src/server/billing/payments";
 import { getSettings } from "@/src/server/settings/service";
 import { ActionForm } from "../action-form";
@@ -54,15 +54,12 @@ function PackFields({ id, v, currencies }: { id: string; v?: { name: string; cre
 async function CreditsAdmin() {
   const ctx = await requireAdmin("finance.view");
   const canManage = ctx.perms.has("finance.plans.manage");
-  const since = new Date(Date.now() - 30 * 86_400_000);
-  const [settings, gateway, packs, orders, circulating, spent, refunded, recent] = await Promise.all([
+  const [settings, gateway, packs, orders, stats, recent] = await Promise.all([
     getSettings(),
     activePaymentGateway(),
     listPacks(),
     listOrders(undefined, 20),
-    db.user.aggregate({ _sum: { creditBalance: true } }),
-    db.creditLedger.aggregate({ where: { reason: "GENERATION", createdAt: { gte: since } }, _sum: { delta: true } }),
-    db.creditLedger.aggregate({ where: { reason: "REFUND", createdAt: { gte: since } }, _sum: { delta: true } }),
+    creditStats(30),
     db.creditLedger.findMany({ orderBy: { createdAt: "desc" }, take: 25, include: { user: { select: { email: true, id: true } }, actor: { select: { email: true } } } }),
   ]);
 
@@ -77,15 +74,15 @@ async function CreditsAdmin() {
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
         <Card>
           <p className="text-sm text-muted">Credits held by customers</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{(circulating._sum.creditBalance ?? 0).toLocaleString()}</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">{stats.circulating.toLocaleString()}</p>
         </Card>
         <Card>
           <p className="text-sm text-muted">Credits spent (30 days)</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{Math.abs(spent._sum.delta ?? 0).toLocaleString()}</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">{stats.spent.toLocaleString()}</p>
         </Card>
         <Card>
           <p className="text-sm text-muted">Credits refunded (30 days)</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{(refunded._sum.delta ?? 0).toLocaleString()}</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">{stats.refunded.toLocaleString()}</p>
         </Card>
       </div>
 

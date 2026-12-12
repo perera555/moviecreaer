@@ -112,6 +112,21 @@ export async function adminCreditChange(actorId: string, userId: string, input: 
   }
 }
 
+/** Totals for the admin Payments & credits page. */
+export async function creditStats(days = 30) {
+  const since = new Date(Date.now() - days * 86_400_000);
+  const [circulating, spent, refunded] = await Promise.all([
+    db.user.aggregate({ _sum: { creditBalance: true } }),
+    db.creditLedger.aggregate({ where: { reason: "GENERATION", createdAt: { gte: since } }, _sum: { delta: true } }),
+    db.creditLedger.aggregate({ where: { reason: "REFUND", createdAt: { gte: since } }, _sum: { delta: true } }),
+  ]);
+  return {
+    circulating: circulating._sum.creditBalance ?? 0,
+    spent: Math.abs(spent._sum.delta ?? 0),
+    refunded: refunded._sum.delta ?? 0,
+  };
+}
+
 // ───────────────────────────── Packs ─────────────────────────────
 
 export const packSchema = z.object({
