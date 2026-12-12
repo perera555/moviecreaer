@@ -10,6 +10,8 @@ import { storage } from "../assets/storage";
 import { getLlmAdapter, type LlmImage } from "./llm";
 import { clampDuration, generationAvailability, modelSupport, queueJob, quoteCredits, usableVideoModels } from "./jobs";
 import { applyCredit, getBalance, InsufficientCredits } from "../billing/credits";
+import { projectCast } from "../studios/characters";
+import { getPreset, presetGuidance } from "../studios/presets";
 
 /**
  * AI Creative Director (Phase 5). Looks at the customer's photos and idea, then writes a scene-by-scene
@@ -103,19 +105,49 @@ export async function planScenes(userId: string, projectId: string, meta: Reques
   const maxScene = Math.min(support?.maxDurationSec ?? 10, video?.maxDurationSec ?? 10, 10);
   const canReference = (support?.referenceImages ?? 0) > 0;
 
-  const photos = await db.uploadedAsset.findMany({
+  // Cast characters' photos come first (they are the stars), then the project's own photos.
+  const cast = await projectCast(userId, project.characterIds);
+  const projectPhotos = await db.uploadedAsset.findMany({
     where: { ownerId: userId, projectId, deletedAt: null, generated: false, kind: { in: [...PHOTO_KINDS] } },
     orderBy: { createdAt: "asc" },
     take: MAX_PHOTOS,
   });
+  const characterOf = new Map<string, { name: string; description: string | null }>();
+  const ordered: typeof projectPhotos = [];
+  for (const c of cast) {
+    for (const p of c.photos) {
+      if (!characterOf.has(p.id)) {
+        characterOf.set(p.id, { name: c.name, description: c.description });
+        ordered.push(p);
+      }
+    }
+  }
+  for (const p of projectPhotos) if (!ordered.some((o) => o.id === p.id)) ordered.push(p);
+  const photos = ordered.slice(0, MAX_PHOTOS);
+
   const images: LlmImage[] = await Promise.all(
     photos.map(async (p, i) => {
       const { stream } = await storage().read(p.storageKey);
       const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-      const who = p.kind === "PERSON" ? `, shows the customer-authorised person${p.subjectName ? ` "${p.subjectName}"` : ""}` : "";
+      const ch = characterOf.get(p.id);
+      const who = ch
+        ? `, character "${ch.name}"${p.kind === "PERSON" ? " (customer-authorised person)" : ""}`
+        : p.kind === "PERSON"
+          ? `, shows the customer-authorised person${p.subjectName ? ` "${p.subjectName}"` : ""}`
+          : "";
       return { bytes, mimeType: p.mimeType, label: `Photo ${i + 1} (${p.kind.toLowerCase()}${who})` };
     }),
   );
+  const preset = getPreset(project.presetKey);
+  const castText = cast.length
+    ? [
+        "Cast (keep each character's look identical in every scene they appear in, and list their photos in `photos`):",
+        ...cast.map((c) => {
+          const nums = c.photos.map((p) => photos.findIndex((x) => x.id === p.id) + 1).filter((n) => n > 0);
+          return `- ${c.name}${c.description ? `: ${c.description}` : ""}${nums.length ? ` (photos ${nums.join(", ")})` : " (no photo)"}`;
+        }),
+      ].join("\n")
+    : "";
 
   const sceneCount = Math.max(1, Math.min(MAX_SCENES, Math.round(project.targetDurationSec / Math.max(minScene, Math.min(maxScene, 6)))));
   const text = [
@@ -126,6 +158,8 @@ export async function planScenes(userId: string, projectId: string, meta: Reques
     `Plan about ${sceneCount} scenes, each ${minScene}–${maxScene} seconds long.`,
     photos.length ? `The customer uploaded ${photos.length} photo(s), shown above.` : "The customer uploaded no photos.",
     canReference ? "" : "The connected video model cannot use photos as character references, so use FIRST_FRAME for scenes that need a photo and NONE otherwise.",
+    castText,
+    preset ? presetGuidance(preset) : "",
   ]
     .filter(Boolean)
     .join("\n");

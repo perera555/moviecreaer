@@ -59,7 +59,12 @@ export async function createProjectFromIdeaAction(fd: FormData): Promise<CreateF
     return { ok: false, message: "Tell us a bit more about what you want to create.", errors: { description: "Describe your idea in at least a few words (10+ characters)." } };
   }
   const title = str(fd, "title").trim() || titleFromIdea(idea);
-  const res = await createProject(uid, { ...fields(fd), title, description: idea, studio: str(fd, "studio") }, await requestMeta());
+  const cast = fd.getAll("characterIds").filter((v): v is string => typeof v === "string");
+  const res = await createProject(
+    uid,
+    { ...fields(fd), title, description: idea, studio: str(fd, "studio"), presetKey: str(fd, "presetKey"), characterIds: cast },
+    await requestMeta(),
+  );
   if (!res.ok) return { ok: false, message: "Please fix the highlighted fields.", errors: res.errors };
   revalidatePath("/dashboard", "layout");
   return { ok: true, id: res.value.id };

@@ -73,7 +73,7 @@ test("admin panel: password tab, PIN tab, then the admin modules", async ({ page
 
   // Settings show the unconfirmed company name, never an invented one
   await page.goto("/admin/settings");
-  await expect(page.getByLabel("Legal company name")).toHaveValue(/to be confirmed/);
+  await expect(page.getByLabel("Legal company name", { exact: true })).toHaveValue(/to be confirmed/);
 
   // Audit log records the provider work
   await page.goto("/admin/audit?action=provider.");

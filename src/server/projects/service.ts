@@ -3,6 +3,8 @@ import { db } from "../db";
 import { writeAudit, type RequestMeta } from "../audit";
 import type { Prisma } from "../../generated/prisma/client";
 import { ASPECT_RATIOS, GENRES, STUDIOS, VISUAL_STYLES, isStyleAllowed } from "./styles";
+import { getPreset } from "../studios/presets";
+import { validCast } from "../studios/characters";
 
 /**
  * Project service. Every function takes the acting owner's id and scopes all queries by it,
@@ -26,8 +28,14 @@ export const createProjectSchema = z
     studio: z.enum(STUDIOS),
     visualStyle: z.enum(VISUAL_STYLES),
     mixedStyleRequested: z.boolean().default(false),
+    presetKey: z.string().max(40).optional().transform((v) => v || null),
+    characterIds: z.array(z.string().max(40)).max(20).default([]),
   })
   .superRefine((v, ctx) => {
+    const preset = getPreset(v.presetKey);
+    if (v.presetKey && (!preset || preset.studio !== v.studio)) {
+      ctx.addIssue({ code: "custom", path: ["presetKey"], message: "That template is not available in this studio" });
+    }
     if (!isStyleAllowed(v.studio, v.visualStyle)) {
       ctx.addIssue({ code: "custom", path: ["visualStyle"], message: "That style is not available in this studio" });
     }
@@ -79,7 +87,8 @@ export function getProject(ownerId: string, id: string) {
 export async function createProject(ownerId: string, input: unknown, meta: RequestMeta): Promise<Result<{ id: string }>> {
   const parsed = createProjectSchema.safeParse(input);
   if (!parsed.success) return { ok: false, errors: toErrors(parsed.error) };
-  const project = await db.project.create({ data: { ...parsed.data, ownerId } });
+  const characterIds = await validCast(ownerId, parsed.data.characterIds);
+  const project = await db.project.create({ data: { ...parsed.data, characterIds, ownerId } });
   await writeAudit({ ...meta, actorId: ownerId, action: "project.created", targetType: "Project", targetId: project.id, metadata: { studio: project.studio, visualStyle: project.visualStyle } });
   return { ok: true, value: { id: project.id } };
 }
@@ -123,6 +132,8 @@ export async function duplicateProject(ownerId: string, id: string, meta: Reques
       genre: src.genre,
       aspectRatio: src.aspectRatio,
       targetDurationSec: src.targetDurationSec,
+      presetKey: src.presetKey,
+      characterIds: src.characterIds,
       duplicatedFromId: src.id,
     },
   });

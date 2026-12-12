@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card, Skeleton } from "@/src/components/ui";
 import { STUDIOS, type StudioKey } from "@/src/server/projects/styles";
+import { requireUser } from "@/src/server/auth/current";
+import { listCharacters } from "@/src/server/studios/characters";
 import { CreateWizard } from "./create-wizard";
 
 export const metadata: Metadata = { title: "Create" };
@@ -9,7 +11,9 @@ export const metadata: Metadata = { title: "Create" };
 async function Wizard({ searchParams }: { searchParams: PageProps<"/dashboard/projects/new">["searchParams"] }) {
   const { studio: q } = await searchParams;
   const studio: StudioKey = typeof q === "string" && (STUDIOS as readonly string[]).includes(q) ? (q as StudioKey) : "LIVE_ACTION";
-  return <CreateWizard initialStudio={studio} />;
+  const user = await requireUser();
+  const characters = (await listCharacters(user.id)).map((c) => ({ id: c.id, name: c.name, photos: c.assetIds.length }));
+  return <CreateWizard initialStudio={studio} characters={characters} />;
 }
 
 export default function NewProjectPage({ searchParams }: PageProps<"/dashboard/projects/new">) {

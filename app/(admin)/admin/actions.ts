@@ -26,12 +26,14 @@ export async function unlockAdminAction(_prev: PinState, fd: FormData): Promise<
             : "Incorrect PIN.",
     };
   }
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
   redirect("/admin");
 }
 
 export async function lockAdminAction(): Promise<void> {
   const s = await getSession();
   if (s) await lockAdmin(s.sessionId);
+  // The admin layout (nav + gate) must re-render too, not only the page.
+  revalidatePath("/admin", "layout");
   redirect("/admin");
 }

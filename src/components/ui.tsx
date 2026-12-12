@@ -32,7 +32,7 @@ export function Field({
   hint,
   ...props
 }: ComponentProps<"input"> & { label: string; name: string; error?: string | undefined; hint?: string }) {
-  const id = `f-${name}`;
+  const id = props.id ?? `f-${name}`;
   const describedBy = error ? `${id}-err` : hint ? `${id}-hint` : undefined;
   return (
     <div className="flex flex-col gap-1.5">

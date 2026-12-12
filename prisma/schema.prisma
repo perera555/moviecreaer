@@ -53,6 +53,7 @@ model User {
   projects         Project[]
   assets           UploadedAsset[]
   generationJobs   GenerationJob[]
+  characters       Character[]
   // Phase 9: current credit balance (the ledger is the source of truth; DB CHECK keeps it ≥ 0).
   creditBalance    Int               @default(0)
   creditEntries    CreditLedger[]    @relation("CreditOwner")
@@ -265,6 +266,9 @@ model Project {
   scenes              Scene[]
   // Creative Director's notes about the customer's photos (what it saw), shown to the customer.
   photoAnalysis       String?         @db.VarChar(4000)
+  // Phase 6: studio preset used to create the project (guides the Creative Director) and the cast.
+  presetKey           String?         @db.VarChar(40)
+  characterIds        String[]
   deletedAt           DateTime? // soft delete; purged by a retention job later
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
@@ -608,4 +612,22 @@ model CreditOrder {
   paidAt      DateTime?
 
   @@index([userId, createdAt])
+}
+
+// ───────────────────────────── Characters (Phase 6) ─────────────────────────────
+
+// A reusable person, mascot or cartoon character: a name, a description and the customer's own photos
+// (person photos carry likeness consent from upload). Cast into projects so the same character appears
+// consistently across movies.
+model Character {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String   @db.VarChar(80)
+  description String?  @db.VarChar(1000) // look, clothing, personality — added to every scene prompt
+  assetIds    String[] // the owner's reference photos (up to 4)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([ownerId, updatedAt])
 }

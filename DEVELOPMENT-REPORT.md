@@ -13,9 +13,31 @@ as complete until it has been implemented **and** tested.
 | 3 | Super Admin essentials + admin APIs | ✅ Done and tested (see below) |
 | 4 | AI video generation (Runway) | ✅ Built and tested. **Live check pending:** the owner adds the Runway key and runs "Test connection" |
 | 5 | AI Creative Director (Claude) + photo → multi-scene movie | ✅ Built and tested. **Live check pending:** the owner adds the Anthropic key |
-| 6–8 | Studio presets, voice/music, rendering | ⬜ Not started. Phase 7 voice provider recommendation: `VOICE-PROVIDER-RECOMMENDATION.md` (waiting for the owner's choice) |
+| 6 | Studio presets + Characters | ✅ Built and tested (see below) |
+| 7–8 | Voice/music, rendering | ⬜ Not started. Phase 7 voice provider recommendation: `VOICE-PROVIDER-RECOMMENDATION.md` (waiting for the owner's choice). Phase 8 needs ffmpeg on the server |
 | 9 | Payments & credits | ✅ Credits, ledger, charging/refunds, packs, admin tools, gateway slot. **Live payments OFF** until the owner's business account + gateway are verified (`PAYMENTS.md`) |
 | 10–14 | Timeline, social, licensing/legal, security, deployment | ⬜ Not started |
+
+## Phase 6 deliverables (2026-12-12): studio presets + characters
+
+- **Studio presets** (`src/server/studios/presets.ts`): 11 one-click templates across the three studios
+  (travel movie, family memories, action short, documentary, 3D cartoon adventure, anime-inspired short,
+  kids' story, product ad, hotel ad, social reel, brand story). A preset pre-fills style, screen shape,
+  length and genre in Create, shows a photo tip, and gives the AI Creative Director a scene structure and
+  a camera/lighting "look". Everything stays editable. Presets are validated against their studio.
+- **Characters** (`src/server/studios/characters.ts`, `/dashboard/characters`): named people, mascots
+  or products with a description and up to 4 of the customer's own uploaded photos (never another
+  customer's, never AI-generated). Up to 50 per customer; create/edit/delete are audited.
+- **Casting**: up to 4 characters per project (picked in Create; copied when a project is duplicated;
+  removed from casts when a character is deleted). The Creative Director receives cast photos first,
+  labelled with the character's name, plus a cast list with descriptions, so each character keeps the
+  same look in every scene.
+- **Limitation (honest):** identity consistency depends on the video model. Runway `kling_4` takes up to
+  10 reference images; models without reference support fall back to "start from this photo".
+- Tests: `tests/phase6.integration.test.ts` (presets validity, preset/studio mismatch refused, ownership
+  checks, cast limits, director prompt contents, duplicate/delete behaviour).
+- Fixed along the way: the admin **Lock** button now re-renders the admin layout (previously the
+  locked page could keep showing the unlocked navigation until reload).
 
 ## Phase 9 deliverables (2026-12-12): credits & payments
 

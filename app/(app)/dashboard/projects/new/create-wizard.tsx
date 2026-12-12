@@ -13,6 +13,7 @@ import {
   type StudioKey,
   type VisualStyleKey,
 } from "@/src/server/projects/styles";
+import { getPreset, presetsFor } from "@/src/server/studios/presets";
 import { createProjectFromIdeaAction } from "../actions";
 
 /** What the customer is making, in plain words. Each maps to one studio. */
@@ -60,12 +61,29 @@ function guessKind(file: File, studio: StudioKey, isFirst: boolean): Kind {
 
 const inputClass = "h-10 rounded-lg border border-border bg-surface px-3 text-sm";
 
-export function CreateWizard({ initialStudio }: { initialStudio: StudioKey }) {
+type CharacterChoice = { id: string; name: string; photos: number };
+
+export function CreateWizard({ initialStudio, characters }: { initialStudio: StudioKey; characters: CharacterChoice[] }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [studio, setStudio] = useState<StudioKey>(initialStudio);
   const [style, setStyle] = useState<VisualStyleKey>(STUDIO_STYLES[initialStudio][0]!);
   const [length, setLength] = useState(CHOICES[initialStudio].length);
+  const [presetKey, setPresetKey] = useState<string>("");
+  const [aspect, setAspect] = useState<string>("16:9");
+  const [genre, setGenre] = useState<string>("");
+  const [cast, setCast] = useState<string[]>([]);
+  const preset = getPreset(presetKey);
+
+  function pickPreset(key: string) {
+    setPresetKey(key);
+    const p = getPreset(key);
+    if (!p) return;
+    setStyle(p.visualStyle);
+    setLength(p.lengthSec);
+    setAspect(p.aspectRatio);
+    setGenre(p.genre && GENRES[p.studio].includes(p.genre) ? p.genre : "");
+  }
   const [files, setFiles] = useState<Pick[]>([]);
   const [rights, setRights] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -83,6 +101,8 @@ export function CreateWizard({ initialStudio }: { initialStudio: StudioKey }) {
     setStudio(s);
     if (!STUDIO_STYLES[s].includes(style)) setStyle(STUDIO_STYLES[s][0]!);
     setLength(CHOICES[s].length);
+    setPresetKey("");
+    setGenre("");
   }
 
   function addFiles(list: FileList | null) {
@@ -183,6 +203,41 @@ export function CreateWizard({ initialStudio }: { initialStudio: StudioKey }) {
             );
           })}
         </div>
+        <input type="hidden" name="presetKey" value={presetKey} />
+        <div className="flex flex-col gap-2">
+          <p className="text-xs text-muted">Start from a template (optional): it sets the style, shape and length, and tells the AI Creative Director how to build the scenes.</p>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Template">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={presetKey === ""}
+              onClick={() => setPresetKey("")}
+              className={cx("rounded-full border px-3 py-1.5 text-sm", presetKey === "" ? "border-brand bg-surface-2" : "border-border hover:border-muted")}
+            >
+              No template
+            </button>
+            {presetsFor(studio).map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                role="radio"
+                aria-checked={presetKey === p.key}
+                onClick={() => pickPreset(p.key)}
+                title={p.blurb}
+                className={cx("rounded-full border px-3 py-1.5 text-sm", presetKey === p.key ? "border-brand bg-surface-2" : "border-border hover:border-muted")}
+              >
+                <span aria-hidden>{p.icon}</span> {p.name}
+              </button>
+            ))}
+          </div>
+          {preset && (
+            <p className="rounded-lg bg-surface-2 p-3 text-xs text-muted">
+              <strong className="text-foreground">{preset.name}:</strong> {preset.blurb} {preset.lengthSec}s · {preset.aspectRatio} · {STYLE_LABELS[preset.visualStyle]}.
+              <br />
+              📸 {preset.photoTip}
+            </p>
+          )}
+        </div>
       </section>
 
       {/* 2. The idea (prompt) */}
@@ -198,7 +253,7 @@ export function CreateWizard({ initialStudio }: { initialStudio: StudioKey }) {
           minLength={10}
           maxLength={2000}
           aria-invalid={errors.description ? true : undefined}
-          placeholder={`Example: ${choice.example}`}
+          placeholder={`Example: ${preset?.example ?? choice.example}`}
           className={cx("rounded-xl border bg-surface px-4 py-3 text-base leading-relaxed outline-none focus:border-brand", errors.description ? "border-danger" : "border-border")}
         />
         {errors.description ? (
@@ -297,6 +352,27 @@ export function CreateWizard({ initialStudio }: { initialStudio: StudioKey }) {
             I own these files or have the rights to use them, including for commercial use where I intend to.
           </label>
         )}
+        {characters.length > 0 && (
+          <fieldset className="flex flex-col gap-2 rounded-xl border border-border p-3">
+            <legend className="px-1 text-sm font-medium">Cast your characters (up to 4)</legend>
+            <p className="text-xs text-muted">Their saved photos are used as references, so they look the same in every scene.</p>
+            <div className="flex flex-wrap gap-3">
+              {characters.map((c) => (
+                <label key={c.id} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    name="characterIds"
+                    value={c.id}
+                    checked={cast.includes(c.id)}
+                    disabled={!cast.includes(c.id) && cast.length >= 4}
+                    onChange={(e) => setCast((x) => (e.target.checked ? [...x, c.id] : x.filter((i) => i !== c.id)))}
+                  />
+                  {c.name} <span className="text-xs text-muted">({c.photos} photo{c.photos === 1 ? "" : "s"})</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
       </section>
 
       {/* More options, already set to sensible defaults */}
@@ -324,7 +400,7 @@ export function CreateWizard({ initialStudio }: { initialStudio: StudioKey }) {
             <label htmlFor="f-genre" className="text-sm font-medium">
               Genre / type
             </label>
-            <select id="f-genre" name="genre" defaultValue="" key={studio} className={inputClass}>
+            <select id="f-genre" name="genre" value={genre} onChange={(e) => setGenre(e.target.value)} className={inputClass}>
               <option value="">Let the AI suggest</option>
               {GENRES[studio].map((g) => (
                 <option key={g} value={g}>
@@ -337,7 +413,7 @@ export function CreateWizard({ initialStudio }: { initialStudio: StudioKey }) {
             <label htmlFor="f-aspect" className="text-sm font-medium">
               Screen shape
             </label>
-            <select id="f-aspect" name="aspectRatio" defaultValue="16:9" className={inputClass}>
+            <select id="f-aspect" name="aspectRatio" value={aspect} onChange={(e) => setAspect(e.target.value)} className={inputClass}>
               {ASPECT_RATIOS.map((r) => (
                 <option key={r} value={r}>
                   {r} {r === "16:9" ? "(YouTube, TV)" : r === "9:16" ? "(Reels, Shorts, TikTok)" : r === "1:1" ? "(square)" : "(Instagram feed)"}
