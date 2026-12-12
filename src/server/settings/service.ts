@@ -23,6 +23,10 @@ export const settingsSchema = z.object({
   // customer generation is off by default; staff can always test.
   customerGenerationEnabled: z.boolean(),
   dailyGenerationLimit: z.coerce.number().int().min(0).max(1000),
+  // Phase 9: credits given once when a customer verifies their email (0 = none).
+  signupBonusCredits: z.coerce.number().int().min(0).max(100_000),
+  // Live payments stay off until the business account and payment gateway are verified.
+  paymentsLive: z.boolean(),
 });
 
 export type PlatformSettings = z.infer<typeof settingsSchema>;
@@ -39,6 +43,8 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   maintenanceMessage: "CINEFORGE AI is undergoing scheduled maintenance. Please check back soon.",
   customerGenerationEnabled: false,
   dailyGenerationLimit: 3,
+  signupBonusCredits: 0,
+  paymentsLive: false,
 };
 
 const KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof PlatformSettings)[];
@@ -66,6 +72,14 @@ export async function updateSettings(
   const v = parsed.data;
   if (!v.supportedCurrencies.includes(v.defaultCurrency)) {
     return { ok: false, errors: { defaultCurrency: "The default currency must be one of the supported currencies" } };
+  }
+  if (v.paymentsLive) {
+    const { activePaymentGateway } = await import("../billing/payments");
+    const gw = await activePaymentGateway();
+    if (!gw || gw.testMode) {
+      return { ok: false, errors: { paymentsLive: "Live payments need a connected, verified payment gateway in live mode. None is connected yet." } };
+    }
+    if (!v.legalCompanyConfirmed) return { ok: false, errors: { paymentsLive: "Confirm the legal company name before taking live payments." } };
   }
   const before = await getSettings();
   const changed = KEYS.filter((k) => JSON.stringify(before[k]) !== JSON.stringify(v[k]));

@@ -39,7 +39,7 @@ export function getUserDetail(id: string) {
     where: { id, status: { not: "DELETED" } },
     select: {
       id: true, email: true, name: true, status: true, suspendedReason: true, suspendedAt: true, emailVerifiedAt: true,
-      totpEnabledAt: true, lastLoginAt: true, failedLoginCount: true, lockedUntil: true, createdAt: true, profile: true,
+      totpEnabledAt: true, lastLoginAt: true, failedLoginCount: true, lockedUntil: true, createdAt: true, profile: true, creditBalance: true,
       roles: { select: { role: { select: { id: true, key: true, name: true, isStaff: true } } } },
       _count: { select: { projects: { where: { deletedAt: null } }, assets: { where: { deletedAt: null } }, sessions: true } },
     },

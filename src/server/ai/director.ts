@@ -9,6 +9,7 @@ import { getSettings } from "../settings/service";
 import { storage } from "../assets/storage";
 import { getLlmAdapter, type LlmImage } from "./llm";
 import { clampDuration, generationAvailability, modelSupport, queueJob, quoteCredits, usableVideoModels } from "./jobs";
+import { applyCredit, getBalance, InsufficientCredits } from "../billing/credits";
 
 /**
  * AI Creative Director (Phase 5). Looks at the customer's photos and idea, then writes a scene-by-scene
@@ -129,12 +130,24 @@ export async function planScenes(userId: string, projectId: string, meta: Reques
     .filter(Boolean)
     .join("\n");
 
+  // Customers pay the planning price up front (shown and approved on the page); refunded if planning fails.
+  const charge = (await hasPermission(userId, "admin.access")) ? 0 : (writer.creditCost ?? 0);
+  if (charge > 0) {
+    try {
+      await db.$transaction((tx) => applyCredit(tx, { userId, delta: -charge, reason: "GENERATION", note: `AI movie plan: ${project.title}`.slice(0, 300) }));
+    } catch (e) {
+      if (e instanceof InsufficientCredits) return { ok: false, error: `${e.message} Buy more credits on the Credits page.` };
+      throw e;
+    }
+  }
+
   let plan: z.infer<typeof planSchema>;
   let servedBy: string;
   try {
     const apiKey = decrypt(writer.provider.apiKeyEnc!, env().ENCRYPTION_KEY);
     ({ data: plan, servedBy } = await adapter.structured({ apiKey, model: writer.key, system: systemPrompt(), text, images, schema: planSchema }));
   } catch (e) {
+    if (charge > 0) await db.$transaction((tx) => applyCredit(tx, { userId, delta: charge, reason: "REFUND", note: "AI movie plan failed — credits returned" }));
     await writeAudit({ ...meta, actorId: userId, action: "director.failed", targetType: "Project", targetId: projectId, metadata: { error: String(e).slice(0, 300) } });
     return { ok: false, error: e instanceof Error ? e.message : "The AI couldn't plan this movie. Please try again." };
   }
@@ -285,6 +298,15 @@ export async function generateScenes(userId: string, projectId: string, modelId:
     return { ok: false as const, error: `${model.name} doesn't support the ${project.aspectRatio} screen shape. Change it under “Edit project details”.` };
   }
 
+  // Customers need enough credits for every requested scene before any is started (no half-made movies).
+  if (!(await hasPermission(userId, "admin.access"))) {
+    const total = quoteScenes(model, targets);
+    if (total === null) return { ok: false as const, error: "This AI model has no price yet. Please try again later." };
+    const balance = await getBalance(userId);
+    if (balance < total) return { ok: false as const, error: `This needs ${total} credits, but you have ${balance}. Buy more credits on the Credits page.` };
+  }
+
+  let queued = 0;
   for (const s of targets) {
     let mode: "REFERENCE" | "FIRST_FRAME" = s.imageMode === "FIRST_FRAME" ? "FIRST_FRAME" : "REFERENCE";
     let ids = s.imageMode === "NONE" ? [] : s.referenceAssetIds;
@@ -292,10 +314,15 @@ export async function generateScenes(userId: string, projectId: string, modelId:
       mode = "FIRST_FRAME";
       ids = ids.slice(0, 1);
     }
-    await queueJob({
+    const r = await queueJob({
       userId, projectId, model, sceneId: s.id, prompt: s.prompt, aspectRatio: project.aspectRatio, durationSec: s.durationSec,
       inputAssetIds: ids.slice(0, Math.max(1, support?.referenceImages ?? 1)), imageMode: mode, meta,
     });
+    if (!r.ok) {
+      if (queued === 0) return { ok: false as const, error: r.error };
+      break; // e.g. credits spent elsewhere meanwhile; the scenes already queued keep going
+    }
+    queued++;
   }
-  return { ok: true as const, queued: targets.length };
+  return { ok: true as const, queued };
 }

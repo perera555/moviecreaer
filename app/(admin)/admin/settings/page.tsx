@@ -97,6 +97,33 @@ async function SettingsForm() {
       </Card>
 
       <Card>
+        <h2 className="mb-1 font-semibold">Credits & payments</h2>
+        <p className="mb-4 text-sm text-muted">Customers pay credits for every AI action, after seeing the cost. Failed or cancelled actions are refunded automatically.</p>
+        <div className="flex flex-col gap-4">
+          <div className="max-w-xs">
+            <Field
+              label="Welcome credits for new customers"
+              name="signupBonusCredits"
+              type="number"
+              min={0}
+              max={100000}
+              defaultValue={s.signupBonusCredits}
+              hint="Given once, after the customer verifies their email. 0 = none."
+            />
+          </div>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="paymentsLive" defaultChecked={s.paymentsLive} className="mt-1" />
+            <span>
+              Take live payments
+              <span className="block text-xs text-muted">
+                Can only be switched on when a verified payment gateway is connected in live mode and the legal company name is confirmed.
+              </span>
+            </span>
+          </label>
+        </div>
+      </Card>
+
+      <Card>
         <h2 className="mb-4 font-semibold">Access</h2>
         <div className="flex flex-col gap-3">
           <label className="flex items-start gap-2 text-sm">

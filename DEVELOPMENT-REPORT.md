@@ -13,7 +13,40 @@ as complete until it has been implemented **and** tested.
 | 3 | Super Admin essentials + admin APIs | ✅ Done and tested (see below) |
 | 4 | AI video generation (Runway) | ✅ Built and tested. **Live check pending:** the owner adds the Runway key and runs "Test connection" |
 | 5 | AI Creative Director (Claude) + photo → multi-scene movie | ✅ Built and tested. **Live check pending:** the owner adds the Anthropic key |
-| 6–14 | See `ARCHITECTURE.md` §8 | ⬜ Not started. Phase 7 voice provider recommendation: `VOICE-PROVIDER-RECOMMENDATION.md` |
+| 6–8 | Studio presets, voice/music, rendering | ⬜ Not started. Phase 7 voice provider recommendation: `VOICE-PROVIDER-RECOMMENDATION.md` (waiting for the owner's choice) |
+| 9 | Payments & credits | ✅ Credits, ledger, charging/refunds, packs, admin tools, gateway slot. **Live payments OFF** until the owner's business account + gateway are verified (`PAYMENTS.md`) |
+| 10–14 | Timeline, social, licensing/legal, security, deployment | ⬜ Not started |
+
+## Phase 9 deliverables (2026-12-12): credits & payments
+
+- **Credit ledger** (`CreditLedger`):
+  - Append-only (a database trigger blocks edits), with the balance cached on the user.
+  - CHECK constraints: the balance is never negative, entries are non-zero, packs and orders are positive.
+- **Paying for AI:** each job is charged its quoted credits in the same transaction that creates it.
+  - Refunded exactly once if it fails or is cancelled (locked check).
+  - Planning a movie is charged too, and refunded if the AI fails.
+  - "Generate my movie" checks the **total** before starting any scene.
+  - Staff tests are free. Models without a price can't be used by customers.
+- **Customer:** Credits & billing page with the balance, packs in the chosen currency, history and payments. The project page shows the balance next to the cost.
+- **Admin:** Payments & credits page with:
+  - totals;
+  - packs, with prices per currency stored in minor units;
+  - recent activity and orders.
+
+  The customer page offers gifts and corrections, always with a reason, permission-checked and audited. Settings has welcome credits and the guarded "Take live payments".
+- **Payment gateway slot:**
+  - Hosted checkout and webhook-only crediting.
+  - The amount and currency must match the order. Orders are credited once.
+  - **No gateway is installed.** Live payments can't be switched on without a live gateway and a confirmed legal company name.
+- **Tests:** `tests/phase9.integration.test.ts` (16 tests) cover:
+  - the negative-balance guard and append-only ledger;
+  - admin rules;
+  - charge, refund on failure (once) and refund on cancel;
+  - staff not charged, unpriced models;
+  - the welcome bonus given once;
+  - pack pricing, purchase refused without a gateway, live switch refused;
+  - test-gateway purchase credited once, amount mismatch rejected.
+- **Bug found and fixed by the tests:** deleting a staff account that had gifted credits was blocked by the append-only guard. Now only that one change (clearing the staff link) is allowed.
 
 ## Phases 4 + 5 deliverables (2026-12-12): Runway + Claude, photo → AI movie
 

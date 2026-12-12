@@ -160,7 +160,7 @@ The 14 phases are unchanged in content; only the order moved, so the core custom
 | 6 | Studio specifics (Live-Action / Cartoon / Advertisement presets, logo end-cards) | ⬜ | Studio-quality results |
 | 7 | Audio: voice-over, music, sound effects | ⬜ needs provider | Videos with sound |
 | 8 | Rendering & export (join scenes, titles, formats for YouTube/Reels/TikTok) | ⬜ | Longer finished films |
-| 9 | Payments & credits (test mode until the business account is verified) | ⬜ needs gateway | Paid plans |
+| 9 | Payments & credits (test mode until the business account is verified) | ✅ credits, ledger, refunds, packs; gateway slot (live payments OFF until verified) | Paid plans |
 | 10 | Timeline editor (multitrack) | ⬜ | Fine-tune edits |
 | 11 | Social centre (publish/share) | ⬜ | Post directly |
 | 12 | Licensing & Legal Centre (drafts until legal review) | ⬜ | Clear usage rights |

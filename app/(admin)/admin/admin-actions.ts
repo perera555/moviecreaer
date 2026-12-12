@@ -17,6 +17,7 @@ import {
 } from "@/src/server/admin/providers";
 import { updateSettings } from "@/src/server/settings/service";
 import { addPresetProvider } from "@/src/server/admin/provider-presets";
+import { adminCreditChange, deletePack, savePack } from "@/src/server/billing/credits";
 import type { PermissionKey } from "@/src/server/rbac/catalog";
 
 /**
@@ -154,6 +155,48 @@ export async function providerTestAction(_s: AdminFormState, fd: FormData): Prom
   return { ok: res.ok, message: res.message };
 }
 
+// ───────────── Credits (Phase 9) ─────────────
+
+/** Gift or adjust a customer's credits. Gifts need finance.plans.manage; removing credits needs finance.refund. */
+export async function creditChangeAction(_s: AdminFormState, fd: FormData): Promise<AdminFormState> {
+  const kind = str(fd, "kind") === "ADJUSTMENT" ? "ADJUSTMENT" : "GRANT";
+  const amount = Number(str(fd, "amount"));
+  const a = await actor(kind === "ADJUSTMENT" && amount < 0 ? "finance.refund" : "finance.plans.manage");
+  if (!a) return DENIED;
+  const userId = str(fd, "userId");
+  const res = await adminCreditChange(a.id, userId, { amount: str(fd, "amount"), kind, note: str(fd, "note") }, await requestMeta());
+  if (!res.ok) return { errors: res.errors, message: res.errors.form ?? "Please fix the highlighted fields." };
+  revalidatePath(`/admin/customers/${userId}`);
+  revalidatePath("/admin/credits");
+  return { ok: true, message: `Done. New balance: ${res.balance} credits.` };
+}
+
+function packInput(fd: FormData) {
+  const prices: Record<string, string> = {};
+  for (const [k, v] of fd.entries()) {
+    const m = /^price_([A-Z]{3})$/.exec(k);
+    if (m && typeof v === "string" && v.trim() !== "") prices[m[1]] = v.trim();
+  }
+  return { name: str(fd, "name"), credits: str(fd, "credits"), prices, active: fd.get("active") === "on", sortOrder: str(fd, "sortOrder") || "0" };
+}
+
+export async function savePackAction(_s: AdminFormState, fd: FormData): Promise<AdminFormState> {
+  const a = await actor("finance.plans.manage");
+  if (!a) return DENIED;
+  const res = await savePack(a.id, str(fd, "packId") || null, packInput(fd), await requestMeta());
+  if (!res.ok) return { errors: res.errors, message: "Please fix the highlighted fields." };
+  revalidatePath("/admin/credits");
+  return { ok: true, message: "Saved." };
+}
+
+export async function deletePackAction(_s: AdminFormState, fd: FormData): Promise<AdminFormState> {
+  const a = await actor("finance.plans.manage");
+  if (!a) return DENIED;
+  const res = await deletePack(a.id, str(fd, "packId"), await requestMeta());
+  revalidatePath("/admin/credits");
+  return res.ok ? { ok: true, message: "Deleted." } : { message: res.error };
+}
+
 /** Adds a pre-filled record for a chosen provider (Runway / Claude). Not approved, not active. */
 export async function addPresetProviderAction(_s: AdminFormState, fd: FormData): Promise<AdminFormState> {
   const a = await actor("providers.manage");
@@ -231,6 +274,8 @@ export async function updateSettingsAction(_s: AdminFormState, fd: FormData): Pr
       maintenanceMessage: str(fd, "maintenanceMessage"),
       customerGenerationEnabled: on(fd, "customerGenerationEnabled"),
       dailyGenerationLimit: str(fd, "dailyGenerationLimit"),
+      signupBonusCredits: str(fd, "signupBonusCredits") || "0",
+      paymentsLive: on(fd, "paymentsLive"),
     },
     await requestMeta(),
   );

@@ -6,7 +6,7 @@ import { Alert, Badge, Card, Field, Skeleton } from "@/src/components/ui";
 import { requireAdmin } from "@/src/server/admin/guard";
 import { getUserDetail, listRoles } from "@/src/server/admin/customers";
 import { ActionForm } from "../../action-form";
-import { editCustomerAction, reactivateCustomerAction, roleAction, suspendCustomerAction } from "../../admin-actions";
+import { creditChangeAction, editCustomerAction, reactivateCustomerAction, roleAction, suspendCustomerAction } from "../../admin-actions";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -73,6 +73,34 @@ async function Detail({ params }: { params: PageProps<"/admin/customers/[id]">["
             </dd>
           </dl>
         </Card>
+
+        {can("finance.view") && (
+          <Card>
+            <h2 className="font-semibold">Credits</h2>
+            <p className="mt-2 text-3xl font-semibold tabular-nums">{u.creditBalance.toLocaleString()}</p>
+            {can("finance.plans.manage") && (
+              <div className="mt-4">
+                <ActionForm action={creditChangeAction} submit="Apply" confirm="Change this customer's credits? It is recorded in their history and the audit log.">
+                  <input type="hidden" name="userId" value={u.id} />
+                  <div className="flex flex-wrap gap-3">
+                    <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="cr-kind">
+                      Type
+                      <select id="cr-kind" name="kind" className="h-10 rounded-lg border border-border bg-surface px-3 text-sm">
+                        <option value="GRANT">Gift (add)</option>
+                        <option value="ADJUSTMENT">Correction (+ or −)</option>
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="cr-amount">
+                      Credits
+                      <input id="cr-amount" name="amount" type="number" required className="h-10 w-32 rounded-lg border border-border bg-surface px-3 text-sm" />
+                    </label>
+                  </div>
+                  <Field label="Reason (the customer sees this)" name="note" required minLength={3} maxLength={300} />
+                </ActionForm>
+              </div>
+            )}
+          </Card>
+        )}
 
         {can("customers.edit") && (
           <Card>

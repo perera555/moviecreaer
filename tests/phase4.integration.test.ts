@@ -14,6 +14,7 @@ import { registerVideoAdapter, unregisterVideoAdapter, type VideoAdapter, type V
 import { cancelJob, generationAvailability, listProjectJobs, quoteCredits, requestVideo, runWorkerTick } from "@/src/server/ai/jobs";
 import { getSettings, updateSettings, type PlatformSettings } from "@/src/server/settings/service";
 import { deleteAsset, listAssets } from "@/src/server/assets/service";
+import { adminCreditChange } from "@/src/server/billing/credits";
 
 const run = randomToken(4).toLowerCase().replace(/[^a-z0-9]/g, "x");
 const meta = { ipAddress: "10.4.4.4", userAgent: "vitest" };
@@ -85,6 +86,8 @@ beforeAll(async () => {
     data: { providerId, key: "vid-1", name: "Vid 1", capabilities: ["IMAGE_TO_VIDEO"], styles: [], resolutions: ["1080p"], aspectRatios: ["16:9"], maxDurationSec: 10, creditCost: 5, costUnit: "second", enabled: true, approved: true },
   });
   modelId = m.id;
+  // Phase 9: customers pay credits for generation.
+  await adminCreditChange(staff, customer, { amount: 1000, kind: "GRANT", note: "Test credits" }, meta);
 });
 
 afterAll(async () => {

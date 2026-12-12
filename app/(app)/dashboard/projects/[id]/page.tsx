@@ -15,6 +15,7 @@ import { generationAvailability, listProjectJobs } from "@/src/server/ai/jobs";
 import { GeneratePanel, JobAutoRefresh } from "./generate-panel";
 import { ConfirmDelete } from "./confirm-delete";
 import { directorAvailability, listScenes } from "@/src/server/ai/director";
+import { getBalance } from "@/src/server/billing/credits";
 import { deleteSceneAction, moveSceneAction } from "./scene-actions";
 import { GenerateScenesForm, MoviePlayer, PlanButton, SceneEditor } from "./scenes-ui";
 
@@ -47,12 +48,13 @@ async function ProjectDetail({
   const sp = await searchParams;
   const p = await getProject(user.id, id);
   if (!p) notFound();
-  const [allFiles, avail, allJobs, scenes, director] = await Promise.all([
+  const [allFiles, avail, allJobs, scenes, director, balance] = await Promise.all([
     listAssets(user.id, undefined, p.id),
     generationAvailability(user.id, p.targetDurationSec),
     listProjectJobs(user.id, p.id),
     listScenes(user.id, p.id),
     directorAvailability(user.id),
+    getBalance(user.id),
   ]);
   // Generated videos are shown with their scene (or under "Quick clips"), not with the customer's own uploads.
   const files = allFiles.filter((f) => !f.generated);
@@ -271,7 +273,13 @@ async function ProjectDetail({
       {scenes.length > 0 && (
         <Card className="card-3d mt-6">
           <h2 className="font-semibold">3. Make the videos</h2>
-          <p className="mt-1 mb-4 text-sm text-muted">Each scene is made as its own AI clip, so you can change or re-make any scene later. You&apos;ll see the cost before anything starts.</p>
+          <p className="mt-1 mb-4 text-sm text-muted">
+            Each scene is made as its own AI clip, so you can change or re-make any scene later. You&apos;ll see the cost before anything starts. Your balance:{" "}
+            <strong className="text-text">{balance.toLocaleString()} credits</strong> ·{" "}
+            <Link href="/dashboard/credits" className="text-brand underline">
+              Credits
+            </Link>
+          </p>
           {avail.ok ? (
             missing.length > 0 ? (
               <GenerateScenesForm

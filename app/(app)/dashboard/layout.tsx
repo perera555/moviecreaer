@@ -18,7 +18,7 @@ const nav: { href: string; label: string; phase?: number }[] = [
   { href: "/dashboard/media", label: "Media library" },
   { href: "#", label: "Characters", phase: 6 },
   { href: "#", label: "Voice & music", phase: 7 },
-  { href: "#", label: "Credits & billing", phase: 9 },
+  { href: "/dashboard/credits", label: "Credits & billing" },
   { href: "#", label: "Video editor", phase: 10 },
   { href: "#", label: "Social media", phase: 11 },
   { href: "#", label: "Licences & legal", phase: 12 },

@@ -53,6 +53,11 @@ model User {
   projects         Project[]
   assets           UploadedAsset[]
   generationJobs   GenerationJob[]
+  // Phase 9: current credit balance (the ledger is the source of truth; DB CHECK keeps it ≥ 0).
+  creditBalance    Int               @default(0)
+  creditEntries    CreditLedger[]    @relation("CreditOwner")
+  creditActions    CreditLedger[]    @relation("CreditActor")
+  orders           CreditOrder[]
 
   @@index([status])
   @@index([createdAt])
@@ -71,19 +76,19 @@ model CustomerProfile {
 }
 
 model Session {
-  id         String   @id @default(cuid())
-  tokenHash  String   @unique // SHA-256 of the cookie token; raw token is never stored
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id              String    @id @default(cuid())
+  tokenHash       String    @unique // SHA-256 of the cookie token; raw token is never stored
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   // A session created after the password step but before the TOTP step.
-  pending2fa Boolean  @default(false)
+  pending2fa      Boolean   @default(false)
   // Set when a staff user enters the admin PIN for this session (step-up unlock, time-limited).
   adminUnlockedAt DateTime?
-  ipAddress  String?
-  userAgent  String?
-  expiresAt  DateTime
-  lastSeenAt DateTime @default(now())
-  createdAt  DateTime @default(now())
+  ipAddress       String?
+  userAgent       String?
+  expiresAt       DateTime
+  lastSeenAt      DateTime  @default(now())
+  createdAt       DateTime  @default(now())
 
   @@index([userId])
   @@index([expiresAt])
@@ -242,27 +247,27 @@ enum ProjectStatus {
 }
 
 model Project {
-  id                  String        @id @default(cuid())
+  id                  String          @id @default(cuid())
   ownerId             String
-  owner               User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  title               String        @db.VarChar(120)
-  description         String?       @db.VarChar(2000)
+  owner               User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title               String          @db.VarChar(120)
+  description         String?         @db.VarChar(2000)
   studio              Studio
   visualStyle         VisualStyle
-  mixedStyleRequested Boolean       @default(false)
-  genre               String?       @db.VarChar(40)
-  aspectRatio         String        @default("16:9") @db.VarChar(5)
-  targetDurationSec   Int           @default(60)
-  status              ProjectStatus @default(DRAFT)
+  mixedStyleRequested Boolean         @default(false)
+  genre               String?         @db.VarChar(40)
+  aspectRatio         String          @default("16:9") @db.VarChar(5)
+  targetDurationSec   Int             @default(60)
+  status              ProjectStatus   @default(DRAFT)
   duplicatedFromId    String?
   assets              UploadedAsset[]
   jobs                GenerationJob[]
   scenes              Scene[]
   // Creative Director's notes about the customer's photos (what it saw), shown to the customer.
-  photoAnalysis       String?       @db.VarChar(4000)
+  photoAnalysis       String?         @db.VarChar(4000)
   deletedAt           DateTime? // soft delete; purged by a retention job later
-  createdAt           DateTime      @default(now())
-  updatedAt           DateTime      @updatedAt
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
   @@index([ownerId, deletedAt, updatedAt])
   @@index([ownerId, studio])
@@ -280,26 +285,26 @@ enum AssetKind {
 }
 
 model UploadedAsset {
-  id                 String    @id @default(cuid())
+  id                 String          @id @default(cuid())
   ownerId            String
-  owner              User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner              User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   // Optional: the project this file was added for. Files stay in the library if the project is removed.
   projectId          String?
-  project            Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  project            Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
   kind               AssetKind
-  originalName       String    @db.VarChar(255)
-  mimeType           String    @db.VarChar(100) // detected from file content, not the client's claim
+  originalName       String          @db.VarChar(255)
+  mimeType           String          @db.VarChar(100) // detected from file content, not the client's claim
   sizeBytes          Int
-  sha256             String    @db.VarChar(64)
-  storageDriver      String    @db.VarChar(20)
-  storageKey         String    @unique
+  sha256             String          @db.VarChar(64)
+  storageDriver      String          @db.VarChar(20)
+  storageKey         String          @unique
   // Rights: the customer confirmed they own or are licensed to use this file.
   rightsConfirmedAt  DateTime
-  containsRealPerson Boolean   @default(false)
-  subjectName        String?   @db.VarChar(120) // the person depicted, when containsRealPerson
-  generated          Boolean   @default(false) // produced by an AI generation job, not uploaded
+  containsRealPerson Boolean         @default(false)
+  subjectName        String?         @db.VarChar(120) // the person depicted, when containsRealPerson
+  generated          Boolean         @default(false) // produced by an AI generation job, not uploaded
   deletedAt          DateTime?
-  createdAt          DateTime  @default(now())
+  createdAt          DateTime        @default(now())
   producedBy         GenerationJob[] @relation("JobResult")
 
   @@index([ownerId, deletedAt, createdAt])
@@ -363,11 +368,11 @@ model AIProvider {
 }
 
 model AIModel {
-  id             String     @id @default(cuid())
+  id             String          @id @default(cuid())
   providerId     String
-  provider       AIProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
-  key            String     @db.VarChar(80) // provider's model identifier
-  name           String     @db.VarChar(120)
+  provider       AIProvider      @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  key            String          @db.VarChar(80) // provider's model identifier
+  name           String          @db.VarChar(120)
   capabilities   String[] // e.g. TEXT_TO_VIDEO, IMAGE_TO_VIDEO, TEXT_TO_IMAGE, TTS
   styles         String[] // VisualStyle values this model can actually produce
   maxDurationSec Int?
@@ -375,11 +380,11 @@ model AIModel {
   aspectRatios   String[]
   // Credits charged per unit (per second of video, per image, per 1k characters…). Set in Phase 11.
   creditCost     Int?
-  costUnit       String?    @db.VarChar(30)
-  enabled        Boolean    @default(false)
-  approved       Boolean    @default(false)
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
+  costUnit       String?         @db.VarChar(30)
+  enabled        Boolean         @default(false)
+  approved       Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
   jobs           GenerationJob[]
 
   @@unique([providerId, key])
@@ -398,37 +403,38 @@ enum JobStatus {
 }
 
 model GenerationJob {
-  id             String         @id @default(cuid())
-  ownerId        String
-  owner          User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  projectId      String
-  project        Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  modelId        String?
-  model          AIModel?       @relation(fields: [modelId], references: [id], onDelete: SetNull)
-  providerKey    String         @db.VarChar(40) // snapshot
-  modelKey       String         @db.VarChar(80) // snapshot
-  kind           String         @db.VarChar(20) // VIDEO for now
-  prompt         String         @db.VarChar(4000)
-  inputAssetIds  String[]
-  aspectRatio    String         @db.VarChar(5)
-  durationSec    Int
-  creditCost     Int? // credits quoted to the customer before starting
-  status         JobStatus      @default(QUEUED)
-  progress       Int            @default(0) // 0–100
-  providerJobId  String?        @db.VarChar(200)
-  error          String?        @db.VarChar(1000)
-  attempts       Int            @default(0)
-  resultAssetId  String?
-  resultAsset    UploadedAsset? @relation("JobResult", fields: [resultAssetId], references: [id], onDelete: SetNull)
+  id            String         @id @default(cuid())
+  ownerId       String
+  owner         User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  projectId     String
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  modelId       String?
+  model         AIModel?       @relation(fields: [modelId], references: [id], onDelete: SetNull)
+  providerKey   String         @db.VarChar(40) // snapshot
+  modelKey      String         @db.VarChar(80) // snapshot
+  kind          String         @db.VarChar(20) // VIDEO for now
+  prompt        String         @db.VarChar(4000)
+  inputAssetIds String[]
+  aspectRatio   String         @db.VarChar(5)
+  durationSec   Int
+  creditCost    Int? // credits quoted to the customer before starting
+  creditsCharged Int           @default(0) // credits actually debited (0 for staff tests); refunded on failure
+  status        JobStatus      @default(QUEUED)
+  progress      Int            @default(0) // 0–100
+  providerJobId String?        @db.VarChar(200)
+  error         String?        @db.VarChar(1000)
+  attempts      Int            @default(0)
+  resultAssetId String?
+  resultAsset   UploadedAsset? @relation("JobResult", fields: [resultAssetId], references: [id], onDelete: SetNull)
   // Scene this clip belongs to (scene-by-scene movies). Null for a single whole-idea clip.
-  sceneId        String?
-  scene          Scene?         @relation(fields: [sceneId], references: [id], onDelete: SetNull)
+  sceneId       String?
+  scene         Scene?         @relation(fields: [sceneId], references: [id], onDelete: SetNull)
   // How the reference photos are used: REFERENCE = new scene featuring the subject; FIRST_FRAME = bring this photo to life.
-  imageMode      String         @default("REFERENCE") @db.VarChar(20)
-  lockedUntil    DateTime? // worker lease, so two workers never run the same job
-  createdAt      DateTime       @default(now())
-  startedAt      DateTime?
-  finishedAt     DateTime?
+  imageMode     String         @default("REFERENCE") @db.VarChar(20)
+  lockedUntil   DateTime? // worker lease, so two workers never run the same job
+  createdAt     DateTime       @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
 
   @@index([status, createdAt])
   @@index([ownerId, createdAt])
@@ -458,6 +464,7 @@ model Scene {
 
   @@index([projectId, position])
 }
+
 // ───────────────────────────── Consent & legal ─────────────────────────────
 
 enum ConsentType {
@@ -531,4 +538,74 @@ model LegalAcceptance {
   createdAt DateTime             @default(now())
 
   @@unique([userId, versionId])
+}
+
+// ───────────────────────────── Credits & payments (Phase 9) ─────────────────────────────
+
+enum CreditReason {
+  PURCHASE // paid order (payment gateway)
+  GRANT // admin gift / promotion / signup bonus
+  ADJUSTMENT // admin correction (+/-), reason required
+  GENERATION // spent on an AI action (negative)
+  REFUND // automatic refund of a failed/cancelled AI action
+}
+
+// Append-only record of every credit change. Never updated or deleted.
+model CreditLedger {
+  id           String       @id @default(cuid())
+  userId       String
+  user         User         @relation("CreditOwner", fields: [userId], references: [id], onDelete: Cascade)
+  delta        Int // + adds credits, - spends them
+  balanceAfter Int
+  reason       CreditReason
+  note         String?      @db.VarChar(300)
+  jobId        String? // GenerationJob this entry belongs to (spend or refund)
+  orderId      String?
+  actorId      String? // admin who granted/adjusted
+  actor        User?        @relation("CreditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt    DateTime     @default(now())
+
+  @@index([userId, createdAt])
+  @@index([jobId])
+}
+
+// Admin-configured credit packs with a price per currency (minor units, e.g. cents).
+model CreditPack {
+  id        String        @id @default(cuid())
+  name      String        @db.VarChar(80)
+  credits   Int
+  prices    Json // { "USD": 999, "LKR": 300000, ... } in minor units
+  active    Boolean       @default(true)
+  sortOrder Int           @default(0)
+  orders    CreditOrder[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+// A purchase of a credit pack. Created only when a verified payment gateway is connected and live.
+model CreditOrder {
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  packId      String?
+  pack        CreditPack? @relation(fields: [packId], references: [id], onDelete: SetNull)
+  credits     Int
+  currency    String      @db.VarChar(3)
+  amountMinor Int
+  status      OrderStatus @default(PENDING)
+  gateway     String      @db.VarChar(40)
+  gatewayRef  String?     @unique @db.VarChar(200)
+  testMode    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  paidAt      DateTime?
+
+  @@index([userId, createdAt])
 }

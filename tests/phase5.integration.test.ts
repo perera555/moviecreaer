@@ -18,6 +18,7 @@ import { deleteScene, directorAvailability, generateScenes, listScenes, planScen
 import { testProviderConnection } from "@/src/server/admin/providers";
 import { getSettings, updateSettings, type PlatformSettings } from "@/src/server/settings/service";
 import { deleteAsset, listAssets, streamToStorage } from "@/src/server/assets/service";
+import { adminCreditChange } from "@/src/server/billing/credits";
 
 const run = randomToken(4).toLowerCase().replace(/[^a-z0-9]/g, "x");
 const meta = { ipAddress: "10.5.5.5", userAgent: "vitest" };
@@ -119,6 +120,8 @@ beforeAll(async () => {
   await db.aIModel.create({
     data: { providerId: lp.id, key: "writer-1", name: "Writer 1", capabilities: ["LLM", "VISION"], styles: [], resolutions: [], aspectRatios: [], creditCost: 2, costUnit: "plan", enabled: true, approved: true },
   });
+  // Phase 9: customers pay credits for planning and generation.
+  await adminCreditChange(staff, customer, { amount: 5000, kind: "GRANT", note: "Test credits" }, meta);
 });
 
 afterAll(async () => {

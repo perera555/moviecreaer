@@ -5,6 +5,7 @@ import { decrypt, encrypt, randomToken, sha256 } from "../crypto";
 import { writeAudit, type RequestMeta } from "../audit";
 import { sendEmail } from "../mail";
 import { getSettings } from "../settings/service";
+import { grantSignupBonus } from "../billing/credits";
 import { dummyPasswordHash, hashPassword, passwordSchema, verifyPassword } from "./password";
 import { newRecoveryCodes, newTotpSecret, normaliseRecoveryCode, totpUri, verifyTotp } from "./totp";
 
@@ -177,6 +178,7 @@ export async function verifyEmail(token: string, meta: RequestMeta): Promise<boo
     db.user.update({ where: { id: row.userId }, data: { emailVerifiedAt: new Date() } }),
   ]);
   await writeAudit({ ...meta, actorId: row.userId, action: "auth.email.verified", targetType: "User", targetId: row.userId });
+  await grantSignupBonus(row.userId);
   return true;
 }
 
@@ -316,6 +318,7 @@ export async function resetPassword(
     db.session.deleteMany({ where: { userId: row.userId } }),
   ]);
   await writeAudit({ ...meta, actorId: row.userId, action: "auth.password.reset" });
+  await grantSignupBonus(row.userId);
   return { ok: true };
 }
 

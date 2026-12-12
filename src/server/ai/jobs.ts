@@ -8,6 +8,7 @@ import { getSettings } from "../settings/service";
 import { storage } from "../assets/storage";
 import { streamToStorage } from "../assets/service";
 import { getVideoAdapter } from "./adapters";
+import { applyCredit, InsufficientCredits, refundJob } from "../billing/credits";
 
 /**
  * Video generation jobs (Phase 4). A job is created only when a real, approved, ACTIVE provider with a
@@ -112,31 +113,49 @@ export function clampDuration(model: { key: string; maxDurationSec: number | nul
   return Math.max(1, d);
 }
 
-/** Creates one QUEUED job. Callers have already checked availability and the customer's approval of the cost. */
-export async function queueJob(q: QueueInput) {
+/**
+ * Creates one QUEUED job. Callers have already checked availability and the customer's approval of the cost.
+ * Customers pay the quoted credits in the same transaction (refunded automatically on failure/cancel);
+ * staff test generations are not charged. A model without a price can't be used by customers.
+ */
+export async function queueJob(q: QueueInput): Promise<{ ok: true; job: { id: string } } | { ok: false; error: string }> {
   const durationSec = clampDuration(q.model, q.durationSec);
-  const job = await db.generationJob.create({
-    data: {
-      ownerId: q.userId,
-      projectId: q.projectId,
-      sceneId: q.sceneId ?? null,
-      modelId: q.model.id,
-      providerKey: q.model.provider.key,
-      modelKey: q.model.key,
-      kind: "VIDEO",
-      prompt: q.prompt.slice(0, 4000),
-      inputAssetIds: q.inputAssetIds,
-      imageMode: q.inputAssetIds.length ? q.imageMode : "REFERENCE",
-      aspectRatio: q.aspectRatio,
-      durationSec,
-      creditCost: quoteCredits(q.model, durationSec),
-    },
-  });
-  await writeAudit({
-    ...q.meta, actorId: q.userId, action: "generation.requested", targetType: "GenerationJob", targetId: job.id,
-    metadata: { provider: q.model.provider.key, model: q.model.key, durationSec, sceneId: q.sceneId ?? null, photos: q.inputAssetIds.length },
-  });
-  return job;
+  const cost = quoteCredits(q.model, durationSec);
+  const staff = await hasPermission(q.userId, "admin.access");
+  if (!staff && cost === null) return { ok: false, error: "This AI model has no price yet. Please try again later." };
+  const charge = staff ? 0 : (cost ?? 0);
+  try {
+    const job = await db.$transaction(async (tx) => {
+      const j = await tx.generationJob.create({
+        data: {
+          ownerId: q.userId,
+          projectId: q.projectId,
+          sceneId: q.sceneId ?? null,
+          modelId: q.model.id,
+          providerKey: q.model.provider.key,
+          modelKey: q.model.key,
+          kind: "VIDEO",
+          prompt: q.prompt.slice(0, 4000),
+          inputAssetIds: q.inputAssetIds,
+          imageMode: q.inputAssetIds.length ? q.imageMode : "REFERENCE",
+          aspectRatio: q.aspectRatio,
+          durationSec,
+          creditCost: cost,
+          creditsCharged: charge,
+        },
+      });
+      if (charge > 0) await applyCredit(tx, { userId: q.userId, delta: -charge, reason: "GENERATION", jobId: j.id, note: `Video clip (${durationSec}s, ${q.model.name})` });
+      return j;
+    });
+    await writeAudit({
+      ...q.meta, actorId: q.userId, action: "generation.requested", targetType: "GenerationJob", targetId: job.id,
+      metadata: { provider: q.model.provider.key, model: q.model.key, durationSec, sceneId: q.sceneId ?? null, photos: q.inputAssetIds.length, credits: charge },
+    });
+    return { ok: true, job };
+  } catch (e) {
+    if (e instanceof InsufficientCredits) return { ok: false, error: `${e.message} Buy more credits on the Credits page.` };
+    throw e;
+  }
 }
 
 /** Queues a video for a project, using the project's idea and its pictures. */
@@ -164,11 +183,12 @@ export async function requestVideo(userId: string, projectId: string, modelId: s
   // Photos become character/object references when the model supports it; otherwise the first photo opens the shot.
   const imageMode = (support?.referenceImages ?? 0) > 0 ? "REFERENCE" : "FIRST_FRAME";
 
-  const job = await queueJob({
+  const res = await queueJob({
     userId, projectId, model, prompt, aspectRatio: project.aspectRatio, durationSec: project.targetDurationSec,
     inputAssetIds: images.map((i) => i.id), imageMode, meta,
   });
-  return { ok: true as const, id: job.id };
+  if (!res.ok) return { ok: false as const, error: res.error };
+  return { ok: true as const, id: res.job.id };
 }
 
 export function listProjectJobs(userId: string, projectId: string) {
@@ -186,6 +206,7 @@ export async function cancelJob(userId: string, jobId: string, meta: RequestMeta
     data: { status: "CANCELLED", finishedAt: new Date(), lockedUntil: null },
   });
   if (res.count !== 1) return { ok: false as const, error: "This job can't be cancelled." };
+  await refundJob(jobId, "Cancelled — credits returned");
   await writeAudit({ ...meta, actorId: userId, action: "generation.cancelled", targetType: "GenerationJob", targetId: jobId });
   return { ok: true as const };
 }
@@ -209,6 +230,7 @@ async function claimNext(): Promise<string | null> {
 
 async function fail(jobId: string, error: string) {
   await db.generationJob.update({ where: { id: jobId }, data: { status: "FAILED", error: error.slice(0, 1000), finishedAt: new Date(), lockedUntil: null } });
+  await refundJob(jobId, "Video failed — credits returned");
 }
 
 async function readImage(storageKey: string) {
