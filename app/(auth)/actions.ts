@@ -130,6 +130,14 @@ export async function resendVerificationAction(_prev: FormState, fd: FormData): 
   return { ok: true, message: "If that account needs verification, we sent a new link." };
 }
 
+/** "Admin login" while signed in as a customer: sign out, then open the admin sign-in. */
+export async function switchToAdminAction(): Promise<void> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (token) await revokeSession(token);
+  await clearAuthCookies();
+  redirect("/admin");
+}
+
 export async function logoutAction(): Promise<void> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (token) await revokeSession(token);
