@@ -21,7 +21,8 @@
     "db:local:start": "node scripts/local-postgres.mjs start",
     "db:local:stop": "node scripts/local-postgres.mjs stop",
     "db:local:status": "node scripts/local-postgres.mjs status",
-    "worker": "tsx --conditions=react-server src/server/ai/worker.ts"
+    "worker": "tsx --conditions=react-server src/server/ai/worker.ts",
+    "local": "powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
