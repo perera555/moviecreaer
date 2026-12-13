@@ -14,9 +14,35 @@ as complete until it has been implemented **and** tested.
 | 4 | AI video generation (Runway) | ✅ Built and tested. **Live check pending:** the owner adds the Runway key and runs "Test connection" |
 | 5 | AI Creative Director (Claude) + photo → multi-scene movie | ✅ Built and tested. **Live check pending:** the owner adds the Anthropic key |
 | 6 | Studio presets + Characters | ✅ Built and tested (see below) |
-| 7–8 | Voice/music, rendering | ⬜ Not started. Phase 7 voice provider recommendation: `VOICE-PROVIDER-RECOMMENDATION.md` (waiting for the owner's choice). Phase 8 needs ffmpeg on the server |
+| 7 | Voice-over (ElevenLabs) + subtitles | ✅ Built and tested. **Live check pending:** the owner adds the ElevenLabs key. Background music / sound effects are not built yet (no music provider chosen) |
+| 8 | Rendering & export | ⬜ Not started. Needs ffmpeg on the server |
 | 9 | Payments & credits | ✅ Credits, ledger, charging/refunds, packs, admin tools, gateway slot. **Live payments OFF** until the owner's business account + gateway are verified (`PAYMENTS.md`) |
 | 10–14 | Timeline, social, licensing/legal, security, deployment | ⬜ Not started |
+
+## Phase 7 deliverables (2026-12-12): voice-over + subtitles (ElevenLabs, chosen by the owner)
+
+- **Voice adapter contract** (`src/server/ai/voice.ts`) and **ElevenLabs adapter**
+  (`src/server/ai/adapters/elevenlabs.ts`), written against the official API reference (checked
+  2026-12-12): text-to-speech *with timestamps* (`POST /v1/text-to-speech/{voice_id}/with-timestamps`,
+  header `xi-api-key`), voices (`GET /v2/voices`), key check (`GET /v1/user/subscription`, free).
+  Per-model character limits are enforced before sending.
+- **Admin → AI providers → Quick setup → ElevenLabs**: models `eleven_v4` (90+ languages; Sinhala and
+  Tamil listed) at 8 credits / 1,000 characters and `eleven_flash_v2_5` at 4 credits / 1,000 characters
+  (starting prices, editable). Created NOT approved; the owner adds the key, runs Test connection and approves.
+- **Voice cloning is off**: cloned/professional voices are filtered out; only ready-made voices are offered.
+- **Project page, step 4 "Voice-over & subtitles"**: pick narrator voice (with preview), language, see
+  the total credits, tick to confirm. Each scene's narration becomes an MP3 in the media library plus
+  WebVTT subtitles from word timings. Customers are charged per scene; a failed scene is refunded. Editing
+  a narration line marks that scene as needing a new voice-over.
+- **Movie preview** plays each scene's voice-over in sync with its clip and shows subtitles.
+  `GET /api/v1/projects/{id}/subtitles` returns the whole movie's subtitles (owner only; `?download=1`).
+- **Honest limits:** Sinhala support is listed for `eleven_v4` only — confirm with a live test before
+  advertising it. Music and sound effects need a separate provider decision. Joining audio into one
+  exported file is Phase 8 (ffmpeg).
+- Note for Phase 13 (CSP): the player uses `data:` subtitle tracks and ElevenLabs preview audio URLs.
+- Tests: `tests/phase7.voice.test.ts` (request shapes, word timings, WebVTT) and
+  `tests/phase7.integration.test.ts` (availability gating, quote, ownership, charge + refund, retry only
+  missing scenes, subtitles with scene offsets).
 
 ## Phase 6 deliverables (2026-12-12): studio presets + characters
 

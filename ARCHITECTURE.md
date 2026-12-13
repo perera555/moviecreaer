@@ -158,7 +158,7 @@ The 14 phases are unchanged in content; only the order moved, so the core custom
 | 4 | **AI video generation**: provider adapter, job queue, progress, **"Generate my video"** button, results player + download | ✅ Runway adapter (Kling 4 photo-as-character, Gen-4.5 first frame); live test needs the owner's key | **First real video from the idea + photo** |
 | 5 | AI Creative Director: photos + idea → scene plan to approve/edit, scene-by-scene generation | ✅ Claude adapter; live test needs the owner's key | Better, multi-scene videos |
 | 6 | Studio specifics (Live-Action / Cartoon / Advertisement presets, logo end-cards, characters) | ✅ | Studio-quality results |
-| 7 | Audio: voice-over, music, sound effects | ⬜ needs provider | Videos with sound |
+| 7 | Audio: voice-over (ElevenLabs) + subtitles; music/SFX later | ✅ voice-over (live check pending: owner adds key) | Videos with sound |
 | 8 | Rendering & export (join scenes, titles, formats for YouTube/Reels/TikTok) | ⬜ | Longer finished films |
 | 9 | Payments & credits (test mode until the business account is verified) | ✅ credits, ledger, refunds, packs; gateway slot (live payments OFF until verified) | Paid plans |
 | 10 | Timeline editor (multitrack) | ⬜ | Fine-tune edits |

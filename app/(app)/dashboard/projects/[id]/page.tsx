@@ -17,7 +17,27 @@ import { ConfirmDelete } from "./confirm-delete";
 import { directorAvailability, listScenes } from "@/src/server/ai/director";
 import { getBalance } from "@/src/server/billing/credits";
 import { deleteSceneAction, moveSceneAction } from "./scene-actions";
-import { GenerateScenesForm, MoviePlayer, PlanButton, SceneEditor } from "./scenes-ui";
+import { GenerateScenesForm, MoviePlayer, PlanButton, SceneEditor, VoiceoverForm, type VoiceModelChoice } from "./scenes-ui";
+import { hasPermission } from "@/src/server/rbac/permissions";
+import { listVoices, usableVoiceModels, voiceAvailability, VOICE_LANGUAGES } from "@/src/server/ai/voiceover";
+
+/** Voice services with their ready-made voices (a failed voice list just hides that service). */
+async function voiceChoices(): Promise<VoiceModelChoice[]> {
+  const models = await usableVoiceModels();
+  const out = await Promise.all(
+    models.map(async (m) => {
+      const voices = await listVoices(m.id).catch(() => []);
+      return {
+        id: m.id,
+        name: m.name,
+        creditCost: m.creditCost,
+        costUnit: m.costUnit,
+        voices: voices.map((v) => ({ id: v.id, name: v.name, hint: [v.labels.gender, v.labels.accent, v.labels.age].filter(Boolean).join(", "), previewUrl: v.previewUrl })),
+      };
+    }),
+  );
+  return out.filter((m) => m.voices.length > 0);
+}
 
 export const metadata: Metadata = { title: "Project" };
 
@@ -64,8 +84,16 @@ async function ProjectDetail({
   const missing = scenes.filter((s) => !s.jobs.some((j) => j.status === "SUCCEEDED" || j.status === "QUEUED" || j.status === "RUNNING"));
   const readyClips = scenes.flatMap((s) => {
     const done = s.jobs.find((j) => j.status === "SUCCEEDED" && j.resultAsset && !j.resultAsset.deletedAt);
-    return done?.resultAsset ? [{ id: done.resultAsset.id, title: s.title }] : [];
+    return done?.resultAsset ? [{ id: done.resultAsset.id, title: s.title, voiceId: s.voiceAssetId, vtt: s.subtitlesVtt }] : [];
   });
+  const narrated = scenes.filter((s) => s.narration?.trim());
+  const needVoice = narrated.filter((s) => !s.voiceAssetId || s.voiceText !== s.narration);
+  const voiced = narrated.length - needVoice.length;
+  const [voiceAvail, isStaff, voiceModels] = await Promise.all([
+    voiceAvailability(user.id),
+    hasPermission(user.id, "admin.access"),
+    narrated.length ? voiceChoices() : Promise.resolve([]),
+  ]);
   const poweredByRunway = allJobs.some((j) => j.providerKey === "runway") || (avail.ok && avail.models.some((m) => m.provider.toLowerCase().includes("runway")));
   const failed = typeof sp.failed === "string" ? Number(sp.failed) || 0 : 0;
 
@@ -304,11 +332,44 @@ async function ProjectDetail({
         </Card>
       )}
 
+      {scenes.length > 0 && (
+        <Card className="mt-6">
+          <h2 className="font-semibold">4. Voice-over & subtitles</h2>
+          <p className="mt-1 mb-4 text-sm text-muted">
+            A narrator reads each scene&apos;s narration line, and subtitles are made from it. Write or change narration with “Change this scene”.
+            {voiced > 0 && ` ${voiced} of ${narrated.length} scenes have a voice-over.`}
+          </p>
+          {!voiceAvail.ok ? (
+            <p className="text-sm text-muted">{voiceAvail.reason}</p>
+          ) : narrated.length === 0 ? (
+            <p className="text-sm text-muted">No scene has a narration line yet.</p>
+          ) : voiceModels.length === 0 ? (
+            <p className="text-sm text-muted">The voice list couldn&apos;t be loaded right now. Please try again in a minute.</p>
+          ) : (
+            <VoiceoverForm
+              projectId={p.id}
+              models={voiceModels}
+              languages={VOICE_LANGUAGES}
+              chars={needVoice.map((s) => s.narration!.trim().length)}
+              scenes={needVoice.length}
+              staff={isStaff}
+              initialVoice={p.voiceId}
+              initialLanguage={p.voiceLanguage}
+            />
+          )}
+          {narrated.length > 0 && (
+            <a href={`/api/v1/projects/${p.id}/subtitles?download=1`} className="mt-4 inline-block text-sm text-brand underline">
+              ⬇ Download subtitles (.vtt)
+            </a>
+          )}
+        </Card>
+      )}
+
       {readyClips.length > 0 && (
         <Card className="mt-6">
-          <h2 className="font-semibold">4. Watch your movie</h2>
+          <h2 className="font-semibold">5. Watch your movie</h2>
           <p className="mt-1 mb-4 text-sm text-muted">
-            Plays your finished scenes in order. Joining them into one movie file with music and voice-over comes with the video editor and export (Phases 7, 8 and 10).
+            Plays your finished scenes in order, with voice-over and subtitles where made. Joining them into one movie file comes with export (Phases 8 and 10).
           </p>
           <MoviePlayer clips={readyClips} />
         </Card>

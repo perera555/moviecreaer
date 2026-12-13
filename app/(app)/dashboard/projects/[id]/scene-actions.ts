@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getSession, requestMeta } from "@/src/server/auth/current";
 import { deleteScene, generateScenes, moveScene, planScenes, saveScene } from "@/src/server/ai/director";
+import { makeVoiceover } from "@/src/server/ai/voiceover";
 
 export type SceneState = { ok?: boolean; message?: string; errors?: Record<string, string> };
 
@@ -61,6 +62,25 @@ export async function saveSceneAction(_s: SceneState, fd: FormData): Promise<Sce
   refresh(projectId);
   if (!res.ok) return { errors: res.errors, message: res.errors.form ?? "Please fix the highlighted fields." };
   return { ok: true, message: "Scene saved. Make it again to see the change." };
+}
+
+/** Makes the voice-over for scenes with narration (all missing, or one scene). Needs the cost confirmation. */
+export async function makeVoiceoverAction(_s: SceneState, fd: FormData): Promise<SceneState> {
+  const userId = await uid();
+  const projectId = str(fd, "projectId");
+  if (fd.get("confirmCost") !== "on") return { message: "Please tick the box to confirm the cost." };
+  const res = await makeVoiceover(
+    userId,
+    projectId,
+    { modelId: str(fd, "modelId"), voiceId: str(fd, "voiceId"), language: str(fd, "language") || null, only: str(fd, "sceneId") || "missing" },
+    await requestMeta(),
+  );
+  refresh(projectId);
+  if (!res.ok) return { message: res.error };
+  return {
+    ok: true,
+    message: `Voice-over made for ${res.made} scene${res.made === 1 ? "" : "s"}.${res.failed ? ` ${res.failed} failed and their credits were returned.` : ""} Press play on your movie to hear it.`,
+  };
 }
 
 export async function deleteSceneAction(fd: FormData): Promise<void> {

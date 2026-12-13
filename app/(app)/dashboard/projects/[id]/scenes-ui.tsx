@@ -2,7 +2,7 @@
 
 import { useActionState, useRef, useState } from "react";
 import { Alert, Button } from "@/src/components/ui";
-import { generateScenesAction, planScenesAction, saveSceneAction, type SceneState } from "./scene-actions";
+import { generateScenesAction, makeVoiceoverAction, planScenesAction, saveSceneAction, type SceneState } from "./scene-actions";
 
 export type ModelChoice = {
   id: string;
@@ -186,12 +186,118 @@ export function SceneEditor({
   );
 }
 
+export type VoiceModelChoice = {
+  id: string;
+  name: string;
+  creditCost: number | null;
+  costUnit: string | null;
+  voices: { id: string; name: string; hint: string; previewUrl: string | null }[];
+};
+
+/** Voice-over: pick a voice and language, see the cost, confirm. */
+export function VoiceoverForm({
+  projectId,
+  models,
+  languages,
+  chars,
+  scenes,
+  staff,
+  initialVoice,
+  initialLanguage,
+}: {
+  projectId: string;
+  models: VoiceModelChoice[];
+  languages: readonly { code: string; name: string }[];
+  /** Characters of narration per scene that needs a voice-over. */
+  chars: number[];
+  scenes: number;
+  staff: boolean;
+  initialVoice: string | null;
+  initialLanguage: string | null;
+}) {
+  const [state, run, pending] = useActionState(makeVoiceoverAction, {} as SceneState);
+  const [modelId, setModelId] = useState(models[0]?.id ?? "");
+  const model = models.find((m) => m.id === modelId);
+  const [voiceId, setVoiceId] = useState(initialVoice && model?.voices.some((v) => v.id === initialVoice) ? initialVoice : (model?.voices[0]?.id ?? ""));
+  const voice = model?.voices.find((v) => v.id === voiceId);
+  const perK = model && /1k_chars/.test(model.costUnit ?? "");
+  const credits = !model || model.creditCost == null ? null : staff ? 0 : chars.reduce((t, c) => t + (perK ? Math.max(1, Math.ceil((c / 1000) * model.creditCost!)) : model.creditCost!), 0);
+
+  return (
+    <form action={run} className="flex flex-col gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      {state.message && <Alert tone={state.ok ? "success" : "error"}>{state.message}</Alert>}
+      <div className="grid gap-3 sm:grid-cols-3">
+        {models.length > 1 && (
+          <label className="flex flex-col gap-1 text-sm">
+            Voice service
+            <select name="modelId" value={modelId} onChange={(e) => setModelId(e.target.value)} className="h-10 rounded-lg border border-border bg-surface px-3">
+              {models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {models.length <= 1 && <input type="hidden" name="modelId" value={modelId} />}
+        <label className="flex flex-col gap-1 text-sm">
+          Narrator voice
+          <select name="voiceId" value={voiceId} onChange={(e) => setVoiceId(e.target.value)} className="h-10 rounded-lg border border-border bg-surface px-3">
+            {model?.voices.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+                {v.hint ? ` (${v.hint})` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Language
+          <select name="language" defaultValue={initialLanguage ?? ""} className="h-10 rounded-lg border border-border bg-surface px-3">
+            <option value="">Detect from the text</option>
+            {languages.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {voice?.previewUrl && <audio controls preload="none" src={voice.previewUrl} className="w-full max-w-md" aria-label={`Preview of ${voice.name}`} />}
+      <p className="text-sm text-muted">
+        {scenes} scene{scenes === 1 ? "" : "s"} with narration · {chars.reduce((a, b) => a + b, 0)} characters · Cost:{" "}
+        {credits == null ? "not priced yet" : <strong className="text-text">{credits} credits</strong>}
+      </p>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="confirmCost" required className="mt-1" />
+        <span className="text-muted">I understand the cost above. The narration text is sent to the voice service to make the audio.</span>
+      </label>
+      <div>
+        <Button type="submit" disabled={pending || !voiceId || credits == null || scenes === 0}>
+          {pending ? "Making the voice-over… (about 5 seconds per scene)" : "🎙️ Make the voice-over"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /** Plays the finished scene clips one after another (a preview, not an exported file). */
-export function MoviePlayer({ clips }: { clips: { id: string; title: string }[] }) {
+export function MoviePlayer({ clips }: { clips: { id: string; title: string; voiceId?: string | null; vtt?: string | null }[] }) {
   const [i, setI] = useState(0);
   const ref = useRef<HTMLVideoElement>(null);
+  const voice = useRef<HTMLAudioElement>(null);
   if (clips.length === 0) return null;
   const clip = clips[Math.min(i, clips.length - 1)];
+  // The voice-over follows the video: play, pause and seek together.
+  const sync = () => {
+    const v = ref.current;
+    const a = voice.current;
+    if (!v || !a) return;
+    if (Math.abs(a.currentTime - v.currentTime) > 0.3) a.currentTime = Math.min(v.currentTime, a.duration || v.currentTime);
+    if (v.paused) a.pause();
+    else void a.play().catch(() => {});
+  };
   return (
     <div className="flex flex-col gap-2">
       <video
@@ -202,9 +308,15 @@ export function MoviePlayer({ clips }: { clips: { id: string; title: string }[] 
         preload="metadata"
         className="w-full rounded-lg border border-border bg-black"
         src={`/api/v1/assets/${clip.id}/file`}
+        onPlay={sync}
+        onPause={sync}
+        onSeeked={sync}
         onEnded={() => setI((n) => (n + 1 < clips.length ? n + 1 : n))}
         aria-label={`Scene ${i + 1}: ${clip.title}`}
-      />
+      >
+        {clip.vtt && <track kind="subtitles" srcLang="en" label="Subtitles" default src={`data:text/vtt;charset=utf-8,${encodeURIComponent(clip.vtt)}`} />}
+      </video>
+      {clip.voiceId && <audio ref={voice} key={`a-${clip.id}`} preload="auto" src={`/api/v1/assets/${clip.voiceId}/file`} />}
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <span>
           Scene {i + 1} of {clips.length}: {clip.title}

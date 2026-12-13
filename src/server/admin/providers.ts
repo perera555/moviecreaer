@@ -4,6 +4,7 @@ import { env } from "../env";
 import { decrypt, encrypt } from "../crypto";
 import { getVideoAdapter } from "../ai/adapters";
 import { getLlmAdapter } from "../ai/llm";
+import { getVoiceAdapter } from "../ai/voice";
 import { writeAudit, type RequestMeta } from "../audit";
 import { VISUAL_STYLES, ASPECT_RATIOS } from "../projects/styles";
 
@@ -156,6 +157,7 @@ export async function setProviderApiKey(actorId: string, id: string, apiKey: str
 export function adapterFor(p: { key: string; kind: string }) {
   if (p.kind === "VIDEO") return getVideoAdapter(p.key);
   if (p.kind === "LLM") return getLlmAdapter(p.key);
+  if (p.kind === "VOICE") return getVoiceAdapter(p.key);
   return null;
 }
 
@@ -171,7 +173,7 @@ export async function testProviderConnection(actorId: string, id: string, meta: 
   const adapter = adapterFor(p);
   if (!adapter) {
     await writeAudit({ ...meta, actorId, action: "provider.connection_test", targetType: "AIProvider", targetId: id, metadata: { result: "no_adapter" } });
-    return { ok: false as const, message: `No adapter is installed for "${p.key}" (${p.kind}). Installed: video → runway; writing → anthropic. Nothing was sent.` };
+    return { ok: false as const, message: `No adapter is installed for "${p.key}" (${p.kind}). Installed: video → runway; writing → anthropic; voice → elevenlabs. Nothing was sent.` };
   }
   const r = await adapter.testConnection(decrypt(p.apiKeyEnc, env().ENCRYPTION_KEY));
   if (r.ok) {
