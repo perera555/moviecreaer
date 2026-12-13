@@ -159,7 +159,7 @@ The 14 phases are unchanged in content; only the order moved, so the core custom
 | 5 | AI Creative Director: photos + idea → scene plan to approve/edit, scene-by-scene generation | ✅ Claude adapter; live test needs the owner's key | Better, multi-scene videos |
 | 6 | Studio specifics (Live-Action / Cartoon / Advertisement presets, logo end-cards, characters) | ✅ | Studio-quality results |
 | 7 | Audio: voice-over (ElevenLabs) + subtitles; music/SFX later | ✅ voice-over (live check pending: owner adds key) | Videos with sound |
-| 8 | Rendering & export (join scenes, titles, formats for YouTube/Reels/TikTok) | ⬜ | Longer finished films |
+| 8 | Rendering & export (join scenes, titles, formats for YouTube/Reels/TikTok) | ✅ ffmpeg export of the saved timeline (tested with a real render) | Longer finished films |
 | 9 | Payments & credits (test mode until the business account is verified) | ✅ credits, ledger, refunds, packs; gateway slot (live payments OFF until verified) | Paid plans |
 | 10 | Timeline editor | ✅ order, trims, transitions, text, music, volumes, preview (single music track; export is Phase 8) | Fine-tune edits |
 | 11 | Social centre (publish/share) | ✅ format checks, captions, private share links (direct posting not connected) | Post directly |

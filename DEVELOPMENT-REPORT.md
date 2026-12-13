@@ -15,13 +15,33 @@ as complete until it has been implemented **and** tested.
 | 5 | AI Creative Director (Claude) + photo → multi-scene movie | ✅ Built and tested. **Live check pending:** the owner adds the Anthropic key |
 | 6 | Studio presets + Characters | ✅ Built and tested (see below) |
 | 7 | Voice-over (ElevenLabs) + subtitles | ✅ Built and tested. **Live check pending:** the owner adds the ElevenLabs key. Background music / sound effects are not built yet (no music provider chosen) |
-| 8 | Rendering & export | ⬜ Not started. Needs ffmpeg on the server |
+| 8 | Rendering & export | ✅ Built and tested, including a real ffmpeg 9.1 export (video + voice + music + dissolve + text + subtitles) |
 | 9 | Payments & credits | ✅ Credits, ledger, charging/refunds, packs, admin tools, gateway slot. **Live payments OFF** until the owner's business account + gateway are verified (`PAYMENTS.md`) |
 | 10 | Timeline editor | ✅ Built and tested: order, trims, transitions, text, music, volumes, preview. Export to one file is Phase 8 |
 | 11 | Social media | ✅ Built and tested: platform format checks, caption limits, private share links. **Direct posting not connected** (needs each platform to approve an app) |
 | 12 | Licensing & Legal Centre | ✅ Built and tested. 8 **draft** documents; nothing is public until the owner confirms the company name and a lawyer reviews each one |
 | 13 | Security & compliance hardening | ✅ Full CSP, rate limits on paid actions, self-service account deletion. External penetration test still recommended before launch |
 | 14 | Deployment | ⬜ Not started |
+
+## Phase 8 deliverables (2026-12-13): rendering & export
+
+- **Video editor → "Export my movie (MP4)"**: the worker (`npm run worker`) renders the **saved** timeline
+  with ffmpeg into one MP4 (H.264 + AAC, 30 fps): trims, cuts / fade-from-black / dissolves (xfade +
+  acrossfade), on-screen text (drawtext), each scene's voice-over at the chosen volume, looping background
+  music mixed underneath, and a soft subtitle track (mov_text) re-timed for trims and dissolves. Sizes:
+  16:9 1920×1080, 9:16 1080×1920, 1:1 1080×1080, 4:5 1080×1350, 4:3 1440×1080. The file is stored in the
+  media library and downloadable from the editor. Social share links keep playing the scenes.
+- One export per project at a time; 10 exports per hour per user; max 50 scenes and 200 MB per export;
+  25-minute time limit; ffmpeg runs without a shell in a temp folder that is deleted afterwards. Exports are
+  free for now (our server time); a credit price can be added later.
+- The worker runs generation and export in separate loops, so a long export never delays video generation.
+- **Needs ffmpeg on the server** (`FFMPEG_PATH` or `ffmpeg` on PATH). Without it, the editor says export
+  isn't available. On-screen text needs a font (`RENDER_FONT_FILE` or a common system font); without one
+  the text is skipped and the export says so.
+- **Honest limits:** sound in the AI-generated clips themselves is not used (voice-over + music only); one
+  music track; burned-in subtitles are not offered (soft subtitles + the .vtt download instead).
+- Tests: `tests/phase8.render.test.ts` (command plan, layout, subtitle timing) and
+  `tests/phase8.integration.test.ts` (real render with generated test clips; passes with ffmpeg 9.1 on this machine; skips itself where ffmpeg is missing).
 
 ## Phase 11 deliverables (2026-12-13): social media
 

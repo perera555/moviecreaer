@@ -34,6 +34,7 @@ export const ACTION_LIMITS = {
   voice: { limit: 20, windowSec: 600 },
   timeline: { limit: 60, windowSec: 600 },
   checkout: { limit: 10, windowSec: 600 },
+  render: { limit: 10, windowSec: 3600 },
 } as const;
 
 export const TOO_MANY = "You're doing that too often. Please wait a few minutes and try again.";

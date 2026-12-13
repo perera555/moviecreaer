@@ -55,6 +55,7 @@ model User {
   generationJobs   GenerationJob[]
   characters       Character[]
   shareLinks       ShareLink[]
+  renderJobs       RenderJob[]
   // Phase 9: current credit balance (the ledger is the source of truth; DB CHECK keeps it ≥ 0).
   creditBalance    Int               @default(0)
   creditEntries    CreditLedger[]    @relation("CreditOwner")
@@ -266,6 +267,7 @@ model Project {
   jobs                GenerationJob[]
   scenes              Scene[]
   shareLinks          ShareLink[]
+  renderJobs          RenderJob[]
   // Creative Director's notes about the customer's photos (what it saw), shown to the customer.
   photoAnalysis       String?         @db.VarChar(4000)
   // Phase 6: studio preset used to create the project (guides the Creative Director) and the cast.
@@ -317,6 +319,7 @@ model UploadedAsset {
   deletedAt          DateTime?
   createdAt          DateTime        @default(now())
   producedBy         GenerationJob[] @relation("JobResult")
+  renderedBy         RenderJob[]     @relation("RenderResult")
 
   @@index([ownerId, deletedAt, createdAt])
   @@index([ownerId, kind])
@@ -660,4 +663,28 @@ model ShareLink {
 
   @@index([ownerId, createdAt])
   @@index([projectId])
+}
+// ───────────────────────────── Rendering & export (Phase 8) ─────────────────────────────
+
+// One export of a project's saved timeline into a single MP4 (rendered by the worker with ffmpeg).
+model RenderJob {
+  id            String         @id @default(cuid())
+  ownerId       String
+  owner         User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  projectId     String
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  status        JobStatus      @default(QUEUED)
+  error         String?        @db.VarChar(1000)
+  notes         String?        @db.VarChar(500)
+  durationSec   Int?
+  resultAssetId String?
+  resultAsset   UploadedAsset? @relation("RenderResult", fields: [resultAssetId], references: [id], onDelete: SetNull)
+  attempts      Int            @default(0)
+  lockedUntil   DateTime?
+  createdAt     DateTime       @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
+
+  @@index([status, createdAt])
+  @@index([projectId, createdAt])
 }

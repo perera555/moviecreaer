@@ -7,6 +7,7 @@ import { requireUser } from "@/src/server/auth/current";
 import { loadEditor } from "@/src/server/editor/timeline";
 import { TimelineEditor } from "./timeline-editor";
 import { saveTimelineAction } from "./actions";
+import { ExportSection } from "./export-section";
 
 export const metadata: Metadata = { title: "Video editor" };
 
@@ -24,8 +25,8 @@ async function Editor({ params }: { params: PageProps<"/dashboard/projects/[id]/
       </Link>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">Video editor</h1>
       <p className="mt-1 text-sm text-muted">
-        Re-order scenes, trim clips, add transitions and on-screen text, choose background music, then preview. Saving keeps your edits; making one
-        downloadable movie file (export) arrives with Phase 8 and is not available yet.
+        Re-order scenes, trim clips, add transitions and on-screen text, choose background music, then preview. Save your edits, then export one
+        downloadable movie file below.
       </p>
       {data.scenes.length === 0 ? (
         <Card className="mt-6">
@@ -43,6 +44,7 @@ async function Editor({ params }: { params: PageProps<"/dashboard/projects/[id]/
           <div className="mt-6">
             <TimelineEditor scenes={data.scenes} timeline={data.timeline} music={data.music} save={saveTimelineAction.bind(null, data.project.id)} />
           </div>
+          <ExportSection userId={user.id} projectId={data.project.id} ready={ready} />
         </>
       )}
     </>
