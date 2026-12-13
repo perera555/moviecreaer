@@ -18,10 +18,26 @@ as complete until it has been implemented **and** tested.
 | 8 | Rendering & export | ⬜ Not started. Needs ffmpeg on the server |
 | 9 | Payments & credits | ✅ Credits, ledger, charging/refunds, packs, admin tools, gateway slot. **Live payments OFF** until the owner's business account + gateway are verified (`PAYMENTS.md`) |
 | 10 | Timeline editor | ✅ Built and tested: order, trims, transitions, text, music, volumes, preview. Export to one file is Phase 8 |
-| 11 | Social media | ⬜ Not started |
+| 11 | Social media | ✅ Built and tested: platform format checks, caption limits, private share links. **Direct posting not connected** (needs each platform to approve an app) |
 | 12 | Licensing & Legal Centre | ✅ Built and tested. 8 **draft** documents; nothing is public until the owner confirms the company name and a lawyer reviews each one |
 | 13 | Security & compliance hardening | ✅ Full CSP, rate limits on paid actions, self-service account deletion. External penetration test still recommended before launch |
 | 14 | Deployment | ⬜ Not started |
+
+## Phase 11 deliverables (2026-12-13): social media
+
+- **Dashboard → Social media**: pick a movie and see whether its screen shape and finished length fit
+  YouTube, YouTube Shorts, TikTok, Instagram Reels, Facebook Reels and LinkedIn; write one caption checked
+  live against each platform's character and hashtag limits; copy it. Platform limits are starting
+  values, **not verified live**, and are labelled as guidance (`src/server/social/platforms.ts`).
+- **Private share links** (`/watch/{token}`): created only after the owner confirms they have the right
+  to share and everyone shown agreed; 1/7/30/90-day expiry; revocable; view count; max 5 active per
+  project; 256-bit token stored only as a SHA-256 hash and shown once; pages are `noindex`. Through a
+  link only that project's finished scene videos and voice-overs can be streamed
+  (`/api/v1/share/{token}/{assetId}`, rate-limited per IP). Links stop working when revoked, expired,
+  the project is deleted, or the owner's account is not active. The watch page says the movie is AI-generated.
+- **Direct posting is not connected**: YouTube, TikTok, Instagram, Facebook and LinkedIn each require the
+  owner to register a developer app and pass the platform's review. Shown honestly as "not connected".
+- Tests: `tests/phase11.integration.test.ts`; the customer browser test visits the Social centre.
 
 ## Phase 10 deliverables (2026-12-13): timeline editor
 

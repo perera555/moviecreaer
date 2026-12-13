@@ -82,5 +82,5 @@ export const config = {
   // api/v1/assets is excluded: Proxy buffers request bodies and silently truncates them past 10 MB
   // (proxyClientMaxBodySize), which would corrupt uploads. Those handlers set their own headers
   // and do their own auth checks.
-  matcher: ["/((?!_next/static|_next/image|api/v1/assets|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|api/v1/assets|api/v1/share|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

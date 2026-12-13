@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import { Alert, Button } from "@/src/components/ui";
 import { generateScenesAction, makeVoiceoverAction, planScenesAction, saveSceneAction, type SceneState } from "./scene-actions";
 
@@ -282,49 +282,4 @@ export function VoiceoverForm({
   );
 }
 
-/** Plays the finished scene clips one after another (a preview, not an exported file). */
-export function MoviePlayer({ clips }: { clips: { id: string; title: string; voiceId?: string | null; vtt?: string | null }[] }) {
-  const [i, setI] = useState(0);
-  const ref = useRef<HTMLVideoElement>(null);
-  const voice = useRef<HTMLAudioElement>(null);
-  if (clips.length === 0) return null;
-  const clip = clips[Math.min(i, clips.length - 1)];
-  // The voice-over follows the video: play, pause and seek together.
-  const sync = () => {
-    const v = ref.current;
-    const a = voice.current;
-    if (!v || !a) return;
-    if (Math.abs(a.currentTime - v.currentTime) > 0.3) a.currentTime = Math.min(v.currentTime, a.duration || v.currentTime);
-    if (v.paused) a.pause();
-    else void a.play().catch(() => {});
-  };
-  return (
-    <div className="flex flex-col gap-2">
-      <video
-        ref={ref}
-        key={clip.id}
-        controls
-        autoPlay={i > 0}
-        preload="metadata"
-        className="w-full rounded-lg border border-border bg-black"
-        src={`/api/v1/assets/${clip.id}/file`}
-        onPlay={sync}
-        onPause={sync}
-        onSeeked={sync}
-        onEnded={() => setI((n) => (n + 1 < clips.length ? n + 1 : n))}
-        aria-label={`Scene ${i + 1}: ${clip.title}`}
-      >
-        {clip.vtt && <track kind="subtitles" srcLang="en" label="Subtitles" default src={`data:text/vtt;charset=utf-8,${encodeURIComponent(clip.vtt)}`} />}
-      </video>
-      {clip.voiceId && <audio ref={voice} key={`a-${clip.id}`} preload="auto" src={`/api/v1/assets/${clip.voiceId}/file`} />}
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-        <span>
-          Scene {i + 1} of {clips.length}: {clip.title}
-        </span>
-        <button type="button" className="text-brand underline" onClick={() => setI(0)}>
-          ▶ Play from the start
-        </button>
-      </div>
-    </div>
-  );
-}
+export { MoviePlayer } from "@/src/components/movie-player";

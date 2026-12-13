@@ -114,6 +114,12 @@ test("customer journey: register → verify → sign in → project → upload �
   await expect(page.getByRole("heading", { name: "Video editor" })).toBeVisible();
   await expect(page.getByText(/no scenes yet/)).toBeVisible();
 
+  // Social centre (Phase 11): format checks and honest "not connected" direct posting.
+  await page.goto("/dashboard/social");
+  await expect(page.getByRole("heading", { name: "Social media", level: 1 })).toBeVisible();
+  await expect(page.getByText("YouTube: not connected")).toBeVisible();
+  await expect(page.getByLabel("Caption")).toBeVisible();
+
   // Upload a logo
   await page.goto("/dashboard/media");
   await page.getByLabel("What are you uploading?").selectOption("LOGO");

@@ -162,7 +162,7 @@ The 14 phases are unchanged in content; only the order moved, so the core custom
 | 8 | Rendering & export (join scenes, titles, formats for YouTube/Reels/TikTok) | ⬜ | Longer finished films |
 | 9 | Payments & credits (test mode until the business account is verified) | ✅ credits, ledger, refunds, packs; gateway slot (live payments OFF until verified) | Paid plans |
 | 10 | Timeline editor | ✅ order, trims, transitions, text, music, volumes, preview (single music track; export is Phase 8) | Fine-tune edits |
-| 11 | Social centre (publish/share) | ⬜ | Post directly |
+| 11 | Social centre (publish/share) | ✅ format checks, captions, private share links (direct posting not connected) | Post directly |
 | 12 | Licensing & Legal Centre (drafts until legal review) | ✅ 8 drafts, versioning, publish gate (nothing published yet) | Clear usage rights |
 | 13 | Security & compliance hardening | ✅ full CSP, paid-action rate limits, account deletion (pen test pending) | Production-ready security |
 | 14 | Production deployment (cineforge.dhanushkaperera.com) | ⬜ | Live site |

@@ -54,6 +54,7 @@ model User {
   assets           UploadedAsset[]
   generationJobs   GenerationJob[]
   characters       Character[]
+  shareLinks       ShareLink[]
   // Phase 9: current credit balance (the ledger is the source of truth; DB CHECK keeps it ≥ 0).
   creditBalance    Int               @default(0)
   creditEntries    CreditLedger[]    @relation("CreditOwner")
@@ -264,6 +265,7 @@ model Project {
   assets              UploadedAsset[]
   jobs                GenerationJob[]
   scenes              Scene[]
+  shareLinks          ShareLink[]
   // Creative Director's notes about the customer's photos (what it saw), shown to the customer.
   photoAnalysis       String?         @db.VarChar(4000)
   // Phase 6: studio preset used to create the project (guides the Creative Director) and the cast.
@@ -639,4 +641,23 @@ model Character {
   updatedAt   DateTime @updatedAt
 
   @@index([ownerId, updatedAt])
+}
+// ───────────────────────────── Social / sharing (Phase 11) ─────────────────────────────
+
+// Private watch link for a project's finished scenes. Only the SHA-256 of the token is stored.
+model ShareLink {
+  id                String    @id @default(cuid())
+  projectId         String
+  project           Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  ownerId           String
+  owner             User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  tokenHash         String    @unique @db.VarChar(64)
+  rightsConfirmedAt DateTime
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  views             Int       @default(0)
+  createdAt         DateTime  @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([projectId])
 }
