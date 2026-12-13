@@ -1,0 +1,88 @@
+# CINEFORGE AI production stack for one VPS (Phase 14). See DEPLOYMENT.md.
+# Always run with the settings file:  docker compose --env-file .env.production up -d
+#   caddy  : HTTPS (automatic Let's Encrypt certificates) + reverse proxy, the only public ports
+#   web    : Next.js (`next start`)
+#   worker : AI video generation + movie export (ffmpeg)
+#   db     : PostgreSQL 18 (data in the `pgdata` volume)
+#   migrate: applies database migrations, then exits (web/worker wait for it)
+
+name: cineforge
+
+x-app: &app
+  build: .
+  image: cineforge-app:latest
+  restart: unless-stopped
+  env_file: .env.production
+  environment:
+    DATABASE_URL: postgresql://cineforge:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}@db:5432/cineforge
+    STORAGE_DRIVER: local
+    # One server: web and worker share the `storage` volume (see DEPLOYMENT.md → Storage).
+    ALLOW_LOCAL_STORAGE: "1"
+  volumes:
+    - storage:/app/storage
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cineforge
+      POSTGRES_DB: cineforge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cineforge -d cineforge"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    command: ["npx", "next", "start", "-H", "0.0.0.0", "-p", "3000"]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  worker:
+    <<: *app
+    command: ["npm", "run", "worker"]
+    stop_grace_period: 60s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      CINEFORGE_DOMAIN: ${CINEFORGE_DOMAIN:?Set CINEFORGE_DOMAIN in .env.production}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  storage:
+  caddy_data:
+  caddy_config:

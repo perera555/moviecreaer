@@ -1,0 +1,24 @@
+# Caddy: HTTPS for every CINEFORGE host (free Let's Encrypt certificates, renewed automatically).
+# CINEFORGE_DOMAIN comes from .env.production, e.g. cineforge.dhanushkaperera.com
+#   cineforge.…  → marketing site       app.cineforge.… → customer app
+#   admin.…      → admin panel (only served there when ADMIN_HOST is set)   api.… → API
+
+{$CINEFORGE_DOMAIN}, app.{$CINEFORGE_DOMAIN}, admin.{$CINEFORGE_DOMAIN}, api.{$CINEFORGE_DOMAIN} {
+	encode zstd gzip
+
+	# Uploads: up to 200 MB videos (plus form overhead).
+	request_body {
+		max_size 210MB
+	}
+
+	# Caddy replaces X-Forwarded-For from untrusted clients with the real client IP, which the app
+	# uses for rate limits and the audit log. flush_interval -1 keeps streamed pages streaming.
+	reverse_proxy web:3000 {
+		flush_interval -1
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

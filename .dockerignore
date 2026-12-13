@@ -1,0 +1,15 @@
+# Never send secrets, local data or build output into the image build.
+.env
+.env.*
+!.env.example
+!.env.production.example
+.git
+.vscode
+.next
+node_modules
+storage
+backups
+test-results
+playwright-report
+coverage
+*.log

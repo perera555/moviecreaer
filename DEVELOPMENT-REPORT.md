@@ -21,7 +21,24 @@ as complete until it has been implemented **and** tested.
 | 11 | Social media | ✅ Built and tested: platform format checks, caption limits, private share links. **Direct posting not connected** (needs each platform to approve an app) |
 | 12 | Licensing & Legal Centre | ✅ Built and tested. 8 **draft** documents; nothing is public until the owner confirms the company name and a lawyer reviews each one |
 | 13 | Security & compliance hardening | ✅ Full CSP, rate limits on paid actions, self-service account deletion. External penetration test still recommended before launch |
-| 14 | Deployment | ⬜ Not started |
+| 14 | Deployment | ✅ Docker deployment for one VPS written (Dockerfile, compose, Caddy HTTPS, health check, deploy + backup scripts, DEPLOYMENT.md). **Not yet run:** Docker isn't installed on the development PC; first real run is on the VPS |
+
+## Phase 14 deliverables (2026-12-13): deployment (VPS + Docker, chosen by the owner)
+
+- `Dockerfile` (Node 24, one image for web + worker + migrations; ffmpeg and DejaVu fonts included; runs
+  as the non-root `node` user; no secrets baked in) and `.dockerignore` (keeps `.env*`, storage and
+  `.git` out of the build).
+- `docker-compose.yml`: `caddy` (HTTPS for `cineforge.`, `app.`, `admin.`, `api.` of the domain;
+  only public ports), `web`, `worker`, `db` (PostgreSQL 18), `migrate` (runs `prisma migrate deploy`
+  before web/worker start). Web and worker share the `storage` volume.
+- `GET /api/health` (database check; reveals nothing else) used by Docker and `deploy/deploy.sh`.
+- `deploy/deploy.sh` (backup → pull → build → migrate → restart → health check) and `deploy/backup.sh`
+  (daily `pg_dump` + storage archive, 14 days kept). Restore steps in `DEPLOYMENT.md`.
+- `DEPLOYMENT.md`: server, DNS records, settings, first start, first Super Admin, go-live checklist,
+  updates, rollback, backups. `.env.production.example` lists every production setting.
+- **Honest status:** Docker was not available on the development PC, so the image and stack were **not
+  built or run here**. The app itself passes tests and a production build; the first real run is on the
+  VPS (`DEPLOYMENT.md` step 5).
 
 ## Phase 8 deliverables (2026-12-13): rendering & export
 

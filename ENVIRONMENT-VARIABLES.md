@@ -17,7 +17,12 @@ app throws a clear error listing any missing or invalid values. Copy `.env.examp
 | `SEED_SUPERADMIN_EMAIL` | Seed only | — | First Super Admin account created by `npm run db:seed` |
 | `SEED_SUPERADMIN_PASSWORD` | Seed only | Policy: ≥12 chars, upper, lower, digit | Its password. Remove from the environment after seeding |
 | `ALLOW_DEV_OUTBOX` | Never in prod | `1` | Only for local smoke tests of a production build (`next start`) |
-| `STORAGE_DRIVER` | No | `local` | File storage driver. Only `local` exists so far (refused in production) |
+| `STORAGE_DRIVER` | No | `local` | File storage driver. Only `local` exists so far (refused in production unless `ALLOW_LOCAL_STORAGE=1`) |
+| `ALLOW_LOCAL_STORAGE` | No | — | `1` allows the local driver in production (one VPS with a persistent Docker volume; set by `docker-compose.yml`) |
+| `FFMPEG_PATH` | No | `ffmpeg` on PATH | ffmpeg program for movie export (Phase 8). Set in the Docker image |
+| `RENDER_FONT_FILE` | No | a common system font | Font for on-screen text in exports. Set in the Docker image (DejaVu Sans Bold) |
+| `POSTGRES_PASSWORD` | Production | — | Password of the `db` container (letters and digits). Used by `docker-compose.yml` to build `DATABASE_URL` |
+| `CINEFORGE_DOMAIN` | Production | — | Base domain for Caddy's HTTPS hosts, e.g. `cineforge.dhanushkaperera.com` (see `DEPLOYMENT.md`) |
 | `LOCAL_STORAGE_DIR` | No | `./storage` | Where the local driver keeps uploads (git-ignored, outside `public/`) |
 | `ALLOW_LOCAL_STORAGE` | Never in prod | `1` | Only for local smoke/E2E tests of a production build |
 | `SEED_DEMO_CUSTOMER_EMAIL` / `_PASSWORD` | Dev only | — | Optional verified demo customer created by the seed (never in production) |

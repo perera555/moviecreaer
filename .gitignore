@@ -33,9 +33,13 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 !.env.example
+!.env.production.example
 
 # local file storage (development uploads)
 /storage/
+
+# database / storage backups (deploy/backup.sh)
+/backups/
 
 # Playwright output
 /test-results/

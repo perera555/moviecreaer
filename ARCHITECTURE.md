@@ -165,7 +165,7 @@ The 14 phases are unchanged in content; only the order moved, so the core custom
 | 11 | Social centre (publish/share) | ✅ format checks, captions, private share links (direct posting not connected) | Post directly |
 | 12 | Licensing & Legal Centre (drafts until legal review) | ✅ 8 drafts, versioning, publish gate (nothing published yet) | Clear usage rights |
 | 13 | Security & compliance hardening | ✅ full CSP, paid-action rate limits, account deletion (pen test pending) | Production-ready security |
-| 14 | Production deployment (cineforge.dhanushkaperera.com) | ⬜ | Live site |
+| 14 | Production deployment (cineforge.dhanushkaperera.com) | ✅ Docker + Caddy deployment files and guide (first run on the VPS pending) | Live site |
 
 Each phase must pass its tests before the next one starts (spec §21–23). No video is ever faked: generation
 appears only when a real provider with commercial-use rights is connected and has passed a real test call.

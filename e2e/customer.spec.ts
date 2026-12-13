@@ -175,6 +175,13 @@ test("customer journey: register → verify → sign in → project → upload �
   expect(cspViolations).toEqual([]);
 });
 
+test("health check reports the app and database are up (Phase 14)", async ({ request }) => {
+  const res = await request.get("/api/health");
+  expect(res.status()).toBe(200);
+  expect(await res.json()).toEqual({ status: "ok" });
+  expect(res.headers()["cache-control"]).toContain("no-store");
+});
+
 test("uploads are rejected without a session or from another origin", async ({ request }) => {
   const anon = await request.post("/api/v1/assets?kind=IMAGE&filename=a.png&rightsConfirmed=1", { data: TINY_PNG, headers: { Origin: `http://localhost:${process.env.E2E_PORT ?? 3417}` } });
   expect(anon.status()).toBe(401);
