@@ -179,7 +179,7 @@ describe("connection test", () => {
 describe("AI Creative Director", () => {
   it("is available once a writing AI is connected and approved", async () => {
     const a = await directorAvailability(customer);
-    expect(a).toEqual({ ok: true, model: "Writer 1", credits: 2 });
+    expect(a).toEqual({ ok: true, model: "Writer 1", credits: 2, builtIn: false });
   });
 
   it("sends the customer's photos to the writing AI and saves a validated scene plan", async () => {

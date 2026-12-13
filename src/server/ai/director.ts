@@ -12,6 +12,7 @@ import { clampDuration, generationAvailability, modelSupport, queueJob, quoteCre
 import { applyCredit, getBalance, InsufficientCredits } from "../billing/credits";
 import { projectCast } from "../studios/characters";
 import { getPreset, presetGuidance } from "../studios/presets";
+import { basicPlan } from "./basic-planner";
 
 /**
  * AI Creative Director (Phase 5). Looks at the customer's photos and idea, then writes a scene-by-scene
@@ -38,18 +39,25 @@ export async function usableWritingModels() {
   return models.filter((m) => getLlmAdapter(m.provider.key));
 }
 
-export type DirectorAvailability = { ok: true; model: string; credits: number | null } | { ok: false; reason: string };
+export type DirectorAvailability = { ok: true; model: string; credits: number | null; builtIn: boolean } | { ok: false; reason: string };
 
+export const BUILT_IN_PLANNER = "The free built-in planner";
+
+/**
+ * Who plans: the connected writing AI (Claude) when there is one, otherwise the free built-in planner
+ * (story templates, no outside service, no cost). Staff never pay credits.
+ */
 export async function directorAvailability(userId: string): Promise<DirectorAvailability> {
   const [writer] = await usableWritingModels();
-  if (!writer) return { ok: false, reason: "The AI Creative Director isn't connected yet. The administrator needs to connect and approve a writing AI." };
-  if (!(await hasPermission(userId, "admin.access"))) {
-    const s = await getSettings();
-    if (!s.customerGenerationEnabled) return { ok: false, reason: "AI planning isn't open to customers yet. It will open with paid plans." };
+  const staff = await hasPermission(userId, "admin.access");
+  if (!staff) {
+    // The "not open to customers yet" switch protects paid AI; the free built-in planner costs nothing.
+    if (writer && !(await getSettings()).customerGenerationEnabled) return { ok: false, reason: "AI planning isn't open to customers yet. It will open with paid plans." };
     const used = await db.auditLog.count({ where: { actorId: userId, action: "director.planned", createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
     if (used >= PLANS_PER_DAY) return { ok: false, reason: "You've planned a lot of movies today. Try again tomorrow." };
   }
-  return { ok: true, model: writer.name, credits: writer.creditCost };
+  if (!writer) return { ok: true, model: BUILT_IN_PLANNER, credits: 0, builtIn: true };
+  return { ok: true, model: writer.name, credits: staff ? 0 : writer.creditCost, builtIn: false };
 }
 
 const planSchema = z.object({
@@ -96,7 +104,6 @@ export async function planScenes(userId: string, projectId: string, meta: Reques
   const avail = await directorAvailability(userId);
   if (!avail.ok) return { ok: false, error: avail.reason };
   const [writer] = await usableWritingModels();
-  const adapter = getLlmAdapter(writer.provider.key)!;
 
   // The video model the scenes are planned for decides scene length and whether photos can be references.
   const [video] = await usableVideoModels();
@@ -124,6 +131,24 @@ export async function planScenes(userId: string, projectId: string, meta: Reques
   }
   for (const p of projectPhotos) if (!ordered.some((o) => o.id === p.id)) ordered.push(p);
   const photos = ordered.slice(0, MAX_PHOTOS);
+
+  // No writing AI connected: the free built-in planner (nothing is sent anywhere, no credits).
+  if (!writer) {
+    const plan = basicPlan({
+      idea,
+      studio: project.studio,
+      visualStyle: project.visualStyle,
+      presetKey: project.presetKey,
+      targetDurationSec: project.targetDurationSec,
+      photos: photos.map((p) => ({ kind: p.kind, subjectName: p.subjectName, characterName: characterOf.get(p.id)?.name ?? null })),
+      canReference,
+      minScene,
+      maxScene,
+      maxScenes: MAX_SCENES,
+    });
+    return saveScenePlan(userId, projectId, plan, photos, { canReference, minScene, maxScene, plannedBy: "cineforge/built-in-planner", provider: "built-in" }, meta);
+  }
+  const adapter = getLlmAdapter(writer.provider.key)!;
 
   const images: LlmImage[] = await Promise.all(
     photos.map(async (p, i) => {
@@ -186,10 +211,22 @@ export async function planScenes(userId: string, projectId: string, meta: Reques
     return { ok: false, error: e instanceof Error ? e.message : "The AI couldn't plan this movie. Please try again." };
   }
 
+  return saveScenePlan(userId, projectId, plan, photos, { canReference, minScene, maxScene, plannedBy: `${writer.provider.key}/${servedBy}`, provider: writer.provider.key, model: servedBy }, meta);
+}
+
+/** Replaces the project's scenes with a plan (from the writing AI or the built-in planner). */
+async function saveScenePlan(
+  userId: string,
+  projectId: string,
+  plan: z.infer<typeof planSchema>,
+  photos: { id: string }[],
+  o: { canReference: boolean; minScene: number; maxScene: number; plannedBy: string; provider: string; model?: string },
+  meta: RequestMeta,
+): Promise<PlanResult> {
   const scenes = plan.scenes.slice(0, MAX_SCENES).map((s, i) => {
     const ids = [...new Set(s.photos)].filter((n) => n >= 1 && n <= photos.length).map((n) => photos[n - 1].id);
     let mode = ids.length === 0 ? "NONE" : s.mode === "NONE" ? "REFERENCE" : s.mode;
-    if (mode === "REFERENCE" && !canReference) mode = "FIRST_FRAME";
+    if (mode === "REFERENCE" && !o.canReference) mode = "FIRST_FRAME";
     return {
       projectId,
       position: i + 1,
@@ -198,8 +235,8 @@ export async function planScenes(userId: string, projectId: string, meta: Reques
       narration: s.narration?.slice(0, 1000) || null,
       referenceAssetIds: mode === "NONE" ? [] : mode === "FIRST_FRAME" ? ids.slice(0, 1) : ids,
       imageMode: mode,
-      durationSec: Math.max(minScene, Math.min(maxScene, s.durationSec || minScene)),
-      plannedBy: `${writer.provider.key}/${servedBy}`.slice(0, 80),
+      durationSec: Math.max(o.minScene, Math.min(o.maxScene, s.durationSec || o.minScene)),
+      plannedBy: o.plannedBy.slice(0, 80),
     };
   });
 
@@ -210,7 +247,7 @@ export async function planScenes(userId: string, projectId: string, meta: Reques
   ]);
   await writeAudit({
     ...meta, actorId: userId, action: "director.planned", targetType: "Project", targetId: projectId,
-    metadata: { provider: writer.provider.key, model: servedBy, scenes: scenes.length, photos: photos.length },
+    metadata: { provider: o.provider, model: o.model ?? null, scenes: scenes.length, photos: photos.length },
   });
   return { ok: true, scenes: scenes.length };
 }

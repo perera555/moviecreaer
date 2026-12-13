@@ -23,23 +23,34 @@ function quote(m: ModelChoice | undefined, durations: number[]) {
 }
 
 /** Step 1: the AI Creative Director plans the movie from the idea and photos. */
-export function PlanButton({ projectId, credits, model, hasScenes }: { projectId: string; credits: number | null; model: string; hasScenes: boolean }) {
+export function PlanButton({ projectId, credits, model, hasScenes, builtIn = false }: { projectId: string; credits: number | null; model: string; hasScenes: boolean; builtIn?: boolean }) {
   const [state, run, pending] = useActionState(planScenesAction, {} as SceneState);
   return (
     <form action={run} className="flex flex-col gap-3">
       <input type="hidden" name="projectId" value={projectId} />
       {state.message && <Alert tone={state.ok ? "success" : "error"}>{state.message}</Alert>}
       <p className="text-sm text-muted">
-        {model} looks at your photos and idea, then writes the scenes. Cost: {credits != null ? <strong className="text-text">{credits} credits</strong> : "free during testing"}.
+        {builtIn ? (
+          <>
+            {model} writes the scenes from your idea, the template and the type of each photo. <strong className="text-text">Free</strong>: no AI service is used and
+            your photos are not sent anywhere. (Connect Claude in Admin → AI providers for smarter plans that look inside your photos.)
+          </>
+        ) : (
+          <>
+            {model} looks at your photos and idea, then writes the scenes. Cost: {credits != null ? <strong className="text-text">{credits === 0 ? "free" : `${credits} credits`}</strong> : "free during testing"}.
+          </>
+        )}
         {hasScenes && " Planning again replaces the current scenes (videos you already made stay in your media library)."}
       </p>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="confirmCost" required className="mt-1" />
-        <span className="text-muted">I understand the cost above, and my photos will be sent to the AI service to plan the movie.</span>
+        <span className="text-muted">
+          {builtIn ? "I understand planning again replaces the current scenes." : "I understand the cost above, and my photos will be sent to the AI service to plan the movie."}
+        </span>
       </label>
       <div>
         <Button type="submit" disabled={pending} className="h-11 px-6 text-base">
-          {pending ? "Planning your movie… (up to a minute)" : hasScenes ? "✨ Plan again" : "✨ Plan my movie with AI"}
+          {pending ? "Planning your movie… (up to a minute)" : hasScenes ? "✨ Plan again" : builtIn ? "✨ Plan my movie (free)" : "✨ Plan my movie with AI"}
         </Button>
       </div>
     </form>

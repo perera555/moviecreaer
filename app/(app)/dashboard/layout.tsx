@@ -30,8 +30,8 @@ async function UserMenu() {
   return (
     <div className="flex items-center gap-3">
       {isStaff && (
-        <Link href="/admin" className="text-sm text-muted hover:text-text">
-          Admin panel
+        <Link href="/admin" className="rounded-lg border border-brand px-3 py-1.5 text-sm font-medium text-brand hover:bg-brand hover:text-brand-fg">
+          🛡 Admin panel
         </Link>
       )}
       <span className="hidden text-sm text-muted sm:inline">{user.email}</span>

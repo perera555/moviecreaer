@@ -183,7 +183,7 @@ async function ProjectDetail({
           person, product or place in your photos — not a slideshow.
         </p>
         {director.ok ? (
-          <PlanButton projectId={p.id} credits={director.credits} model={director.model} hasScenes={scenes.length > 0} />
+          <PlanButton projectId={p.id} credits={director.credits} model={director.model} hasScenes={scenes.length > 0} builtIn={director.builtIn} />
         ) : (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted">{director.reason}</p>
