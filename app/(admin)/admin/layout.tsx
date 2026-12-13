@@ -19,12 +19,12 @@ const NAV: { href: string; label: string; perm: PermissionKey }[] = [
   { href: "/admin/credits", label: "Payments & credits", perm: "finance.view" },
   { href: "/admin/roles", label: "Staff & roles", perm: "roles.manage" },
   { href: "/admin/settings", label: "Settings", perm: "settings.manage" },
+  { href: "/admin/legal", label: "Legal Centre", perm: "legal.view" },
   { href: "/admin/audit", label: "Audit log", perm: "audit.view" },
 ];
 
 const LATER = [
   ["Moderation", 12],
-  ["Legal Centre", 12],
   ["Support", 13],
 ] as const;
 

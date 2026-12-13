@@ -17,7 +17,55 @@ as complete until it has been implemented **and** tested.
 | 7 | Voice-over (ElevenLabs) + subtitles | ✅ Built and tested. **Live check pending:** the owner adds the ElevenLabs key. Background music / sound effects are not built yet (no music provider chosen) |
 | 8 | Rendering & export | ⬜ Not started. Needs ffmpeg on the server |
 | 9 | Payments & credits | ✅ Credits, ledger, charging/refunds, packs, admin tools, gateway slot. **Live payments OFF** until the owner's business account + gateway are verified (`PAYMENTS.md`) |
-| 10–14 | Timeline, social, licensing/legal, security, deployment | ⬜ Not started |
+| 10 | Timeline editor | ✅ Built and tested: order, trims, transitions, text, music, volumes, preview. Export to one file is Phase 8 |
+| 11 | Social media | ⬜ Not started |
+| 12 | Licensing & Legal Centre | ✅ Built and tested. 8 **draft** documents; nothing is public until the owner confirms the company name and a lawyer reviews each one |
+| 13 | Security & compliance hardening | ✅ Full CSP, rate limits on paid actions, self-service account deletion. External penetration test still recommended before launch |
+| 14 | Deployment | ⬜ Not started |
+
+## Phase 10 deliverables (2026-12-13): timeline editor
+
+- **Project → "Open in the video editor"** (`/dashboard/projects/{id}/editor`): drag (or arrow keys) to
+  re-order scenes, trim the start/end of each clip, choose a transition (cut, fade from black, dissolve),
+  add on-screen text, mute a scene's voice-over, pick background music from the customer's **own uploaded**
+  audio, set music and voice volume, toggle subtitles, and preview it all together. Unsaved changes warn
+  before leaving.
+- Stored as `Project.timeline` (JSON, validated with zod on read and write); scene order stays in
+  `Scene.position`. The server re-checks ownership, that the order lists exactly the project's scenes, that
+  trims leave at least 0.5 s, and that music is the user's own non-generated audio. Saves are audited.
+- **Honest limits:** the edits are applied in the browser preview. Producing one downloadable movie file
+  with these edits (and burned-in text/music) needs the Phase 8 render service (ffmpeg). Only one music
+  track; no multi-track audio mixing or keyframes yet.
+- Tests: `tests/phase10-13.integration.test.ts`.
+
+## Phase 12 deliverables (2026-12-13): Licensing & Legal Centre (drafts only)
+
+- **Admin → Legal Centre**: 8 starting drafts (Terms of Service, Privacy Policy, Acceptable Use,
+  Commercial Licence, Credits & Refunds, Likeness & Voice Consent, Cookie Policy, Responsible Disclosure).
+  Every draft starts with "DRAFT — not in force" and uses `[to be confirmed]` placeholders; **no company
+  registration details, addresses or tax numbers were invented**.
+- Versioning: editing a published/approved document creates a new draft version. Workflow
+  DRAFT → IN_REVIEW → APPROVED → PUBLISHED → ARCHIVED; publishing archives the previous version.
+- **Publishing is blocked** until: the legal company name is confirmed in settings, a lawyer review is
+  ticked, and no placeholders or DRAFT banner remain. Public pages (`/legal`, `/legal/{slug}`) show only
+  published versions; nothing is public today.
+- Permissions: `legal.view` / `legal.manage`. Markdown is rendered by a small React-only renderer (no HTML injection).
+- Tests: `tests/phase12.integration.test.ts`.
+
+## Phase 13 deliverables (2026-12-13): security & compliance hardening
+
+- **Full Content-Security-Policy** (`proxy.ts`): everything `'self'`; no third-party scripts, frames
+  or connections. Inline scripts are allowed because partially prerendered pages cannot carry per-request
+  nonces (documented in `SECURITY.md`).
+- **Rate limits on paid actions** (per user, 10 minutes): plan 10, generate 20, voice-over 20,
+  timeline saves 60, checkout 10. On top of credits and the daily generation limit.
+- **Account deletion** (Settings → Delete my account): password + typing DELETE. Deletes files,
+  projects, scenes, jobs, characters, profile, sessions and 2FA; keeps the de-identified account row so
+  the credit ledger, orders, consent records and audit log stay consistent (retention periods to be
+  confirmed by a lawyer). Staff accounts can't self-delete. Data export already existed (Phase 2).
+- **Still recommended before launch:** an external penetration test, malware scanning for uploads,
+  Redis-backed rate limits when running more than one server, and backups (Phase 14).
+- Tests: `tests/phase10-13.integration.test.ts`.
 
 ## Phase 7 deliverables (2026-12-12): voice-over + subtitles (ElevenLabs, chosen by the owner)
 

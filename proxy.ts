@@ -15,11 +15,33 @@ const SESSION_COOKIE = "cf_session";
 const PROTECTED = ["/dashboard"];
 const AUTH_PATHS = ["/login", "/two-factor", "/forgot-password", "/reset-password", "/verify-email"];
 
+/**
+ * Content-Security-Policy (Phase 13). Everything loads from our own origin; nothing third-party.
+ * Pages are partially prerendered (cacheComponents), which cannot carry per-request nonces, so inline
+ * scripts are allowed ('unsafe-inline', the documented no-nonce policy) — see SECURITY.md. Dev mode
+ * also needs 'unsafe-eval' and a websocket for hot reload. media-src allows https: for provider voice
+ * previews (e.g. ElevenLabs sample clips); generated videos and audio are served from our own API.
+ */
+const DEV = process.env.NODE_ENV !== "production";
+const CSP = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${DEV ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob: https:",
+  "font-src 'self'",
+  `connect-src 'self'${DEV ? " ws: wss:" : ""}`,
+  "worker-src 'self' blob:",
+  "frame-src 'none'",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
 function withSecurityHeaders(res: NextResponse): NextResponse {
   const h = res.headers;
-  // frame-ancestors/object-src/base-uri/form-action are enforced now. A nonce-based script-src
-  // policy will be added once third-party scripts (payments, analytics) are decided.
-  h.set("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");
+  h.set("Content-Security-Policy", CSP);
   h.set("X-Content-Type-Options", "nosniff");
   h.set("Referrer-Policy", "strict-origin-when-cross-origin");
   h.set("X-Frame-Options", "DENY");

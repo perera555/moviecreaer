@@ -369,9 +369,12 @@ async function ProjectDetail({
         <Card className="mt-6">
           <h2 className="font-semibold">5. Watch your movie</h2>
           <p className="mt-1 mb-4 text-sm text-muted">
-            Plays your finished scenes in order, with voice-over and subtitles where made. Joining them into one movie file comes with export (Phases 8 and 10).
+            Plays your finished scenes in order, with voice-over and subtitles where made. Joining them into one movie file comes with export (Phase 8).
           </p>
           <MoviePlayer clips={readyClips} />
+          <Link href={`/dashboard/projects/${p.id}/editor`} className="mt-4 inline-block text-sm font-medium text-brand underline">
+            ✂ Open in the video editor (trim, transitions, text, music)
+          </Link>
         </Card>
       )}
 

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getSession, requestMeta } from "@/src/server/auth/current";
 import { deleteScene, generateScenes, moveScene, planScenes, saveScene } from "@/src/server/ai/director";
 import { makeVoiceover } from "@/src/server/ai/voiceover";
+import { actionLimit, TOO_MANY } from "@/src/server/rate-limit";
 
 export type SceneState = { ok?: boolean; message?: string; errors?: Record<string, string> };
 
@@ -25,6 +26,7 @@ export async function planScenesAction(_s: SceneState, fd: FormData): Promise<Sc
   const userId = await uid();
   const projectId = str(fd, "projectId");
   if (fd.get("confirmCost") !== "on") return { message: "Please tick the box to confirm the cost." };
+  if (!(await actionLimit(userId, "plan"))) return { message: TOO_MANY };
   const res = await planScenes(userId, projectId, await requestMeta());
   refresh(projectId);
   return res.ok ? { ok: true, message: `Your movie is planned in ${res.scenes} scenes. Check them below, change anything you like, then make the videos.` } : { message: res.error };
@@ -35,6 +37,7 @@ export async function generateScenesAction(_s: SceneState, fd: FormData): Promis
   const userId = await uid();
   const projectId = str(fd, "projectId");
   if (fd.get("confirmCost") !== "on") return { message: "Please tick the box to confirm the cost." };
+  if (!(await actionLimit(userId, "generate"))) return { message: TOO_MANY };
   const only = str(fd, "sceneId") || "missing";
   const res = await generateScenes(userId, projectId, str(fd, "modelId"), only, await requestMeta());
   refresh(projectId);
@@ -69,6 +72,7 @@ export async function makeVoiceoverAction(_s: SceneState, fd: FormData): Promise
   const userId = await uid();
   const projectId = str(fd, "projectId");
   if (fd.get("confirmCost") !== "on") return { message: "Please tick the box to confirm the cost." };
+  if (!(await actionLimit(userId, "voice"))) return { message: TOO_MANY };
   const res = await makeVoiceover(
     userId,
     projectId,

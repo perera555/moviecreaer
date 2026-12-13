@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getSession, requestMeta } from "@/src/server/auth/current";
 import { createProject, deleteProject, duplicateProject, updateProject, type FieldErrors } from "@/src/server/projects/service";
 import { cancelJob, requestVideo } from "@/src/server/ai/jobs";
+import { actionLimit, TOO_MANY } from "@/src/server/rate-limit";
 
 export type ProjectFormState = { ok?: boolean; message?: string; errors?: FieldErrors };
 
@@ -85,6 +86,7 @@ export async function generateVideoAction(_s: GenerateState, fd: FormData): Prom
   const uid = await ownerId();
   const projectId = str(fd, "projectId");
   if (fd.get("confirmCost") !== "on") return { message: "Please confirm the cost first." };
+  if (!(await actionLimit(uid, "generate"))) return { message: TOO_MANY };
   const res = await requestVideo(uid, projectId, str(fd, "modelId"), await requestMeta());
   if (!res.ok) return { message: res.error };
   revalidatePath(`/dashboard/projects/${projectId}`);

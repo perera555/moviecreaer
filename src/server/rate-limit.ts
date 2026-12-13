@@ -22,3 +22,23 @@ export async function rateLimit(
   const count = Number(rows[0]?.count ?? limit + 1);
   return { allowed: count <= limit, remaining: Math.max(0, limit - count) };
 }
+
+/**
+ * Per-user limits for actions that spend money or call paid AI providers (Phase 13). These sit on top of
+ * the credit balance and the daily generation limit, and stop scripted bursts (e.g. a stuck double-click
+ * loop or a stolen session) from draining credits or provider quota.
+ */
+export const ACTION_LIMITS = {
+  plan: { limit: 10, windowSec: 600 },
+  generate: { limit: 20, windowSec: 600 },
+  voice: { limit: 20, windowSec: 600 },
+  timeline: { limit: 60, windowSec: 600 },
+  checkout: { limit: 10, windowSec: 600 },
+} as const;
+
+export const TOO_MANY = "You're doing that too often. Please wait a few minutes and try again.";
+
+export async function actionLimit(userId: string, action: keyof typeof ACTION_LIMITS): Promise<boolean> {
+  const { limit, windowSec } = ACTION_LIMITS[action];
+  return (await rateLimit(`act:${action}:${userId}`, limit, windowSec)).allowed;
+}

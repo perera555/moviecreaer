@@ -5,6 +5,7 @@ import { Card, Skeleton } from "@/src/components/ui";
 import { requireUser } from "@/src/server/auth/current";
 import { getProfile } from "@/src/server/account/service";
 import { ProfileForm } from "./profile-form";
+import { DeleteAccountForm } from "./delete-account";
 
 export const metadata: Metadata = { title: "Account settings" };
 
@@ -52,7 +53,10 @@ export default function SettingsPage() {
         <a href="/api/v1/account/export" className="mt-3 inline-block text-sm text-brand" download>
           Download my data
         </a>
-        <p className="mt-3 text-xs text-muted">Account deletion requests will be available with the privacy tools in Phase 13.</p>
+      </Card>
+      <Card>
+        <h2 className="mb-2 font-semibold text-danger">Delete my account</h2>
+        <DeleteAccountForm />
       </Card>
     </div>
   );

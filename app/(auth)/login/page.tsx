@@ -1,14 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Skeleton } from "@/src/components/ui";
+import { Alert, Skeleton } from "@/src/components/ui";
 import { LoginForm } from "../forms";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 async function LoginWithNext({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
-  const { next } = await searchParams;
-  return <LoginForm next={typeof next === "string" ? next : "/dashboard"} />;
+  const { next, deleted } = await searchParams;
+  return (
+    <>
+      {deleted === "1" && (
+        <div className="mb-4">
+          <Alert tone="success">Your account and files have been deleted. Thank you for using CINEFORGE AI.</Alert>
+        </div>
+      )}
+      <LoginForm next={typeof next === "string" ? next : "/dashboard"} />
+    </>
+  );
 }
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {

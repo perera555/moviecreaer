@@ -10,8 +10,17 @@ test.afterAll(async () => {
 });
 
 test("customer journey: register → verify → sign in → project → upload → settings → sign out", async ({ page }) => {
+  // The CSP (Phase 13) must not block anything the app itself loads.
+  const cspViolations: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error" && /Content Security Policy/i.test(m.text())) cspViolations.push(m.text());
+  });
+
   // Landing page
-  await page.goto("/");
+  const landing = await page.goto("/");
+  const csp = landing?.headers()["content-security-policy"] ?? "";
+  expect(csp).toContain("default-src 'self'");
+  expect(csp).toContain("frame-ancestors 'none'");
   await expect(page.getByRole("heading", { name: /From an idea to a finished film/ })).toBeVisible();
 
   // Protected page redirects to login
@@ -98,6 +107,13 @@ test("customer journey: register → verify → sign in → project → upload �
   await expect(page.getByText("Space Cat Adventures II (copy)").filter({ visible: true })).toHaveCount(0);
   await expect(page.getByText("Space Cat Adventures II", { exact: true }).filter({ visible: true })).toHaveCount(1);
 
+  // Video editor (Phase 10): a project without scenes explains what to do first.
+  await page.getByText("Space Cat Adventures II", { exact: true }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/dashboard\/projects\/[^/?]+$/);
+  await page.goto(`${new URL(page.url()).pathname}/editor`);
+  await expect(page.getByRole("heading", { name: "Video editor" })).toBeVisible();
+  await expect(page.getByText(/no scenes yet/)).toBeVisible();
+
   // Upload a logo
   await page.goto("/dashboard/media");
   await page.getByLabel("What are you uploading?").selectOption("LOGO");
@@ -132,6 +148,25 @@ test("customer journey: register → verify → sign in → project → upload �
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login/);
+
+  // Delete the account (Phase 13): password + DELETE, then signed out and unable to sign in.
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/dashboard/settings");
+  await page.getByLabel("Your password").fill(password);
+  await page.getByLabel("Type DELETE to confirm").fill("DELETE");
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.getByText(/Your account and files have been deleted/)).toBeVisible();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).not.toHaveURL(/\/dashboard/);
+
+  expect(cspViolations).toEqual([]);
 });
 
 test("uploads are rejected without a session or from another origin", async ({ request }) => {

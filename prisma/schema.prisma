@@ -272,6 +272,8 @@ model Project {
   // Phase 7: chosen narrator voice (provider voice id) and language (ISO 639-1).
   voiceId             String?         @db.VarChar(100)
   voiceLanguage       String?         @db.VarChar(10)
+  // Phase 10: timeline editor edits (trims, transitions, text, music, volumes). Order lives in Scene.position.
+  timeline            Json?
   deletedAt         DateTime? // soft delete; purged by a retention job later
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
