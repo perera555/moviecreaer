@@ -58,6 +58,12 @@ export function proxy(request: NextRequest) {
   const host = request.headers.get("host")?.split(":")[0]?.toLowerCase();
   const adminHost = process.env.ADMIN_HOST?.toLowerCase();
 
+  // "Admin login" buttons: go to the admin sign-in (the admin host in production, /admin locally).
+  if (pathname === "/admin-login") {
+    const target = adminHost && host !== adminHost ? `https://${adminHost}/` : new URL("/admin", request.url);
+    return withSecurityHeaders(NextResponse.redirect(target));
+  }
+
   if (adminHost) {
     const onAdminHost = host === adminHost;
     const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");

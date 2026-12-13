@@ -87,6 +87,9 @@ export default function Home() {
         <Logo />
         <nav className="flex items-center gap-2">
           <ThemeToggle />
+          <ButtonLink href="/admin-login" variant="ghost">
+            🛡 Admin login
+          </ButtonLink>
           <ButtonLink href="/login" variant="ghost">
             Sign in
           </ButtonLink>

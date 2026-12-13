@@ -34,6 +34,11 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           Create an account
         </Link>
       </p>
+      <p className="mt-3 text-center text-sm">
+        <Link href="/admin-login" className="inline-block rounded-lg border border-border px-3 py-1.5 text-muted hover:border-brand hover:text-text">
+          🛡 Admin login
+        </Link>
+      </p>
     </>
   );
 }
