@@ -55,7 +55,7 @@ function beatsFor(input: BasicInput, place: string | null): Beat[] {
   if (key === "travel-movie" || (!key && input.studio === "LIVE_ACTION" && /travel|trip|holiday|vacation|tour|visit/i.test(input.idea))) {
     return [
       { title: `Arriving in ${place ?? "paradise"}`, shot: `Sweeping aerial establishing shot of ${where} at sunrise, iconic landmarks and landscape, slow drone push-in`, uses: "none", narration: `Welcome to ${where}.` },
-      { title: "The adventure begins", shot: `The traveller arrives in ${where}, smiling and looking around with excitement, walking towards the camera, handheld tracking shot`, uses: "subject" },
+      { title: "Airport arrival", shot: `The traveller walks out of the airport arrivals hall in ${where} with a suitcase, into bright sunshine, smiling and looking around, outside view of the terminal, handheld tracking shot`, uses: "subject", narration: "The adventure begins." },
       { title: "Exploring the streets", shot: `The traveller explores lively streets and famous sights of ${where}, colourful details, gentle side-tracking shot`, uses: "subject", narration: "Every street tells a story." },
       { title: "Local flavours", shot: `The traveller tastes local food at a busy market in ${where}, steam and vibrant colours, close-up then medium shot`, uses: "subject" },
       { title: "Golden hour", shot: `The traveller enjoys a breathtaking golden-hour view over ${where}, warm sunlight, slow orbit around them`, uses: "subject", narration: "Moments like this stay forever." },
