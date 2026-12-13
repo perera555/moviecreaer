@@ -5,6 +5,7 @@ import { getSession, requestMeta } from "@/src/server/auth/current";
 import { deleteScene, generateScenes, moveScene, planScenes, saveScene } from "@/src/server/ai/director";
 import { makeVoiceover } from "@/src/server/ai/voiceover";
 import { actionLimit, TOO_MANY } from "@/src/server/rate-limit";
+import { requestPhotoPreview } from "@/src/server/preview/photo-preview";
 
 export type SceneState = { ok?: boolean; message?: string; errors?: Record<string, string> };
 
@@ -43,6 +44,17 @@ export async function generateScenesAction(_s: SceneState, fd: FormData): Promis
   refresh(projectId);
   if (!res.ok) return { message: res.error };
   return { ok: true, message: res.queued === 1 ? "Making this scene now. It usually takes a few minutes." : `Making ${res.queued} scenes now. They usually take a few minutes each.` };
+}
+
+/** Free photo preview (admin accounts): makes each scene from its photo, narration voice and caption. */
+export async function photoPreviewAction(_s: SceneState, fd: FormData): Promise<SceneState> {
+  const userId = await uid();
+  const projectId = str(fd, "projectId");
+  const all = fd.get("all") === "1";
+  const res = await requestPhotoPreview(userId, projectId, { all, sceneId: str(fd, "sceneId") || undefined }, await requestMeta());
+  refresh(projectId);
+  if (!res.ok) return { message: res.error };
+  return { ok: true, message: `Making ${res.scenes} preview clip${res.scenes === 1 ? "" : "s"} now. Each takes about half a minute.` };
 }
 
 export async function saveSceneAction(_s: SceneState, fd: FormData): Promise<SceneState> {

@@ -9,6 +9,8 @@ import { storage } from "../assets/storage";
 import { streamToStorage } from "../assets/service";
 import { getVideoAdapter } from "./adapters";
 import { applyCredit, InsufficientCredits, refundJob } from "../billing/credits";
+import { runPreviewJob } from "../preview/photo-preview";
+import { PREVIEW_PROVIDER } from "../preview/photo-preview-plan";
 
 /**
  * Video generation jobs (Phase 4). A job is created only when a real, approved, ACTIVE provider with a
@@ -260,6 +262,13 @@ export async function runWorkerTick(): Promise<boolean> {
     where: { id },
     include: { model: { include: { provider: true } } },
   });
+
+  // Free photo previews are made on this server with ffmpeg; no AI provider is involved.
+  if (job.providerKey === PREVIEW_PROVIDER) {
+    if (job.attempts >= MAX_ATTEMPTS) await fail(id, "Preview failed after several attempts.");
+    else await runPreviewJob(id);
+    return true;
+  }
 
   try {
     const provider = job.model?.provider;

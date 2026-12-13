@@ -34,7 +34,7 @@ ENV NODE_ENV=production \
     RENDER_FONT_FILE=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
 # ffmpeg for movie export (Phase 8); DejaVu fonts for on-screen text (covers Latin, Greek, Cyrillic).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core ca-certificates \
+ && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core espeak-ng ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=node:node /app ./
 RUN mkdir -p /app/storage && chown node:node /app/storage

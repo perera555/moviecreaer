@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Alert, Button } from "@/src/components/ui";
-import { generateScenesAction, makeVoiceoverAction, planScenesAction, saveSceneAction, type SceneState } from "./scene-actions";
+import { generateScenesAction, makeVoiceoverAction, photoPreviewAction, planScenesAction, saveSceneAction, type SceneState } from "./scene-actions";
 
 export type ModelChoice = {
   id: string;
@@ -51,6 +51,39 @@ export function PlanButton({ projectId, credits, model, hasScenes, builtIn = fal
       <div>
         <Button type="submit" disabled={pending} className="h-11 px-6 text-base">
           {pending ? "Planning your movie… (up to a minute)" : hasScenes ? "✨ Plan again" : builtIn ? "✨ Plan my movie (free)" : "✨ Plan my movie with AI"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Free photo preview (admin accounts): no AI service, made on our server from photos, voice and captions. */
+export function PhotoPreviewForm({ projectId, missing, hasVideos, sceneId }: { projectId: string; missing: number; hasVideos: boolean; sceneId?: string }) {
+  const [state, run, pending] = useActionState(photoPreviewAction, {} as SceneState);
+  const all = !sceneId && missing === 0;
+  return (
+    <form action={run} className="flex flex-col gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      {sceneId && <input type="hidden" name="sceneId" value={sceneId} />}
+      {all && <input type="hidden" name="all" value="1" />}
+      {state.message && <Alert tone={state.ok ? "success" : "error"}>{state.message}</Alert>}
+      {!sceneId && (
+        <p className="text-sm text-muted">
+          <strong className="text-text">Free photo preview</strong> (admin): each scene becomes a moving clip of its photo with the narration spoken by a built-in
+          voice and the words on screen. No AI service and no keys are used. It is a preview, not AI-generated video, and each clip is marked “Preview”.
+        </p>
+      )}
+      <div>
+        <Button type="submit" variant={sceneId ? "secondary" : "primary"} disabled={pending} className={sceneId ? undefined : "h-11 px-6 text-base"}>
+          {pending
+            ? "Starting…"
+            : sceneId
+              ? "🖼 Make a free preview of this scene"
+              : all
+                ? "🔁 Make all previews again (free)"
+                : hasVideos
+                  ? `🖼 Preview the remaining ${missing} scenes (free)`
+                  : "🖼 Make a free preview movie"}
         </Button>
       </div>
     </form>

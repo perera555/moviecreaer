@@ -93,8 +93,8 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
           <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-semibold text-brand-fg">Super Admin</span>
         </div>
         <div className="flex items-center gap-3">
-          <Link href="/dashboard" className="text-sm text-muted hover:text-text">
-            Customer view
+          <Link href="/dashboard/projects" className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium hover:border-brand hover:text-brand">
+            ← Back to my projects
           </Link>
           <ThemeToggle />
         </div>

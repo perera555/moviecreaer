@@ -17,8 +17,10 @@ import { ConfirmDelete } from "./confirm-delete";
 import { directorAvailability, listScenes } from "@/src/server/ai/director";
 import { getBalance } from "@/src/server/billing/credits";
 import { deleteSceneAction, moveSceneAction } from "./scene-actions";
-import { GenerateScenesForm, MoviePlayer, PlanButton, SceneEditor, VoiceoverForm, type VoiceModelChoice } from "./scenes-ui";
+import { GenerateScenesForm, MoviePlayer, PhotoPreviewForm, PlanButton, SceneEditor, VoiceoverForm, type VoiceModelChoice } from "./scenes-ui";
 import { hasPermission } from "@/src/server/rbac/permissions";
+import { previewAvailability } from "@/src/server/preview/photo-preview";
+import { PREVIEW_PROVIDER } from "@/src/server/preview/photo-preview-plan";
 import { listVoices, usableVoiceModels, voiceAvailability, VOICE_LANGUAGES } from "@/src/server/ai/voiceover";
 
 /** Voice services with their ready-made voices (a failed voice list just hides that service). */
@@ -89,10 +91,11 @@ async function ProjectDetail({
   const narrated = scenes.filter((s) => s.narration?.trim());
   const needVoice = narrated.filter((s) => !s.voiceAssetId || s.voiceText !== s.narration);
   const voiced = narrated.length - needVoice.length;
-  const [voiceAvail, isStaff, voiceModels] = await Promise.all([
+  const [voiceAvail, isStaff, voiceModels, preview] = await Promise.all([
     voiceAvailability(user.id),
     hasPermission(user.id, "admin.access"),
     narrated.length ? voiceChoices() : Promise.resolve([]),
+    previewAvailability(user.id),
   ]);
   const poweredByRunway = allJobs.some((j) => j.providerKey === "runway") || (avail.ok && avail.models.some((m) => m.provider.toLowerCase().includes("runway")));
   const failed = typeof sp.failed === "string" ? Number(sp.failed) || 0 : 0;
@@ -267,12 +270,18 @@ async function ProjectDetail({
                   )}
                   {latest?.status === "FAILED" && <p className="mt-3 text-xs text-danger">❌ {latest.error}</p>}
                   {done?.resultAsset && (
-                    <video controls preload="metadata" className="mt-3 w-full rounded-lg border border-border bg-black" src={`/api/v1/assets/${done.resultAsset.id}/file`} />
+                    <>
+                      <video controls preload="metadata" className="mt-3 w-full rounded-lg border border-border bg-black" src={`/api/v1/assets/${done.resultAsset.id}/file`} />
+                      <a href={`/api/v1/assets/${done.resultAsset.id}/file?download=1`} className="mt-2 inline-block text-sm font-medium text-brand underline">
+                        ⬇ Download this scene{done.providerKey === PREVIEW_PROVIDER ? " (preview with voice and subtitles)" : ""}
+                      </a>
+                    </>
                   )}
                   <details className="mt-3">
                     <summary className="cursor-pointer text-sm font-medium text-brand">Change this scene</summary>
                     <div className="mt-3 flex flex-col gap-6">
                       <SceneEditor projectId={p.id} scene={s} photos={photoOptions} />
+                      {preview.ok && <PhotoPreviewForm projectId={p.id} missing={0} hasVideos sceneId={s.id} />}
                       {avail.ok && (
                         <GenerateScenesForm
                           projectId={p.id}
@@ -320,12 +329,31 @@ async function ProjectDetail({
             ) : (
               <p className="text-sm text-muted">Every scene has a video. Use “Change this scene” to re-make one.</p>
             )
+          ) : preview.ok ? (
+            <p className="text-sm text-muted">{avail.reason} Until then, make a free preview below.</p>
           ) : (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-muted">{avail.reason}</p>
               <Button type="button" disabled className="h-11 shrink-0 px-6 text-base">
                 🎬 Generate my movie
               </Button>
+            </div>
+          )}
+          {preview.ok && (
+            <div className="mt-4 border-t border-border pt-4">
+              <PhotoPreviewForm projectId={p.id} missing={missing.length} hasVideos={readyClips.length > 0} />
+            </div>
+          )}
+          {readyClips.length > 0 && (
+            <div className="mt-4 rounded-lg bg-surface-2 p-3 text-sm">
+              <p className="font-medium">⬇ Download your movie</p>
+              <p className="mt-1 text-muted">
+                Each scene has its own download link above. For the whole movie as one video file, with the voice and subtitles included, open the{" "}
+                <Link href={`/dashboard/projects/${p.id}/editor`} className="text-brand underline">
+                  video editor
+                </Link>{" "}
+                and press “Export my movie (MP4)”.
+              </p>
             </div>
           )}
           {poweredByRunway && <p className="mt-4 text-xs text-muted">Video generation powered by <a href="https://runwayml.com" className="underline" target="_blank" rel="noreferrer">Runway</a>.</p>}
